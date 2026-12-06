@@ -1,0 +1,231 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { isSettled, pending, type Debt, type DebtDirection } from '../lib/finance'
+import { addDebt, addDebtPayment, fetchDebts } from '../lib/data'
+import { money, parseMoney } from '../lib/money'
+import { Button, Field, Modal } from '../ui/ui'
+
+export default function DebtsPage({
+  userId,
+  direction,
+}: {
+  userId: string
+  direction: DebtDirection
+}) {
+  const title = direction === 'por_pagar' ? 'Deudas por pagar' : 'Deudas por cobrar'
+  const [debts, setDebts] = useState<Debt[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [person, setPerson] = useState('')
+  const [total, setTotal] = useState('')
+  const [dueDate, setDueDate] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [paying, setPaying] = useState<Debt | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [payNote, setPayNote] = useState('')
+  const [payBusy, setPayBusy] = useState(false)
+  const [payError, setPayError] = useState<string | null>(null)
+
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try {
+      setDebts(await fetchDebts(userId, direction))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo cargar')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, direction])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const value = parseMoney(total)
+    if (!person.trim()) {
+      setFormError('Escribe a quién se le debe o quién debe.')
+      return
+    }
+    if (value === null || value <= 0) {
+      setFormError('Escribe un monto válido mayor a 0.')
+      return
+    }
+    setFormError(null)
+    setBusy(true)
+    try {
+      await addDebt({
+        userId,
+        direction,
+        person: person.trim(),
+        total: value,
+        dueDate: dueDate || null,
+        note: note.trim(),
+      })
+      setShowForm(false)
+      setPerson('')
+      setTotal('')
+      setDueDate('')
+      setNote('')
+      await load()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'No se pudo guardar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitPay(e: FormEvent) {
+    e.preventDefault()
+    if (!paying) return
+    const value = parseMoney(payAmount)
+    const left = pending(paying.total, paying.paid)
+    if (value === null || value <= 0) {
+      setPayError('Escribe un monto válido mayor a 0.')
+      return
+    }
+    if (value > left) {
+      setPayError(`El abono no puede pasar de ${money(left)}.`)
+      return
+    }
+    setPayError(null)
+    setPayBusy(true)
+    try {
+      await addDebtPayment(paying.id, value, payNote.trim())
+      setPaying(null)
+      setPayAmount('')
+      setPayNote('')
+      await load()
+    } catch (err) {
+      setPayError(err instanceof Error ? err.message : 'No se pudo guardar el abono')
+    } finally {
+      setPayBusy(false)
+    }
+  }
+
+  const totalPending = debts.reduce((s, d) => s + pending(d.total, d.paid), 0)
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1 className="page-title">{title}</h1>
+        <Button onClick={() => setShowForm(true)}>+ Registrar</Button>
+      </div>
+      {loading && <p className="muted">Cargando…</p>}
+      {error && <p className="bad">{error}</p>}
+      {!loading && !error && (
+        <div className="stack">
+          <div className="card">
+            <span className="muted">Pendiente por {direction === 'por_pagar' ? 'pagar' : 'cobrar'}</span>
+            <strong className="big">{money(totalPending)}</strong>
+          </div>
+          {debts.length === 0 ? (
+            <p className="muted">Aún no hay deudas registradas.</p>
+          ) : (
+            <ul className="list card-list">
+              {debts.map((d) => {
+                const left = pending(d.total, d.paid)
+                const settled = isSettled(d.total, d.paid)
+                return (
+                  <li key={d.id} className="card">
+                    <div className="kv">
+                      <strong>{d.person}</strong>
+                      {settled ? <span className="tag tag-ok">Saldada</span> : <span className="tag">Pendiente {money(left)}</span>}
+                    </div>
+                    <div className="kv muted small">
+                      <span>
+                        Total {money(Number(d.total))} · Abonado {money(Number(d.paid))}
+                        {d.due_date ? ` · Vence ${d.due_date}` : ''}
+                        {d.note ? ` · ${d.note}` : ''}
+                      </span>
+                    </div>
+                    {!settled && (
+                      <Button variant="ghost" onClick={() => setPaying(d)}>
+                        Abonar
+                      </Button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+      {showForm && (
+        <Modal title={`Registrar deuda ${direction === 'por_pagar' ? 'por pagar' : 'por cobrar'}`} onClose={() => setShowForm(false)}>
+          <form className="stack" onSubmit={submit}>
+            <Field label={direction === 'por_pagar' ? '¿A quién se le debe?' : '¿Quién debe?'}>
+              <input
+                value={person}
+                onChange={(e) => setPerson(e.target.value)}
+                placeholder="Nombre de la persona"
+                maxLength={80}
+                required
+              />
+            </Field>
+            <Field label="Monto total $">
+              <input
+                inputMode="decimal"
+                value={total}
+                onChange={(e) => setTotal(e.target.value)}
+                placeholder="0.00"
+                required
+              />
+            </Field>
+            <Field label="Fecha límite (opcional)">
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </Field>
+            <Field label="Nota (opcional)">
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Detalle corto"
+                maxLength={200}
+              />
+            </Field>
+            {formError && <p className="bad">{formError}</p>}
+            <Button type="submit" busy={busy}>
+              Guardar
+            </Button>
+          </form>
+        </Modal>
+      )}
+      {paying && (
+        <Modal title={`Abonar a ${paying.person}`} onClose={() => setPaying(null)}>
+          <form className="stack" onSubmit={submitPay}>
+            <p className="muted">
+              Pendiente: <strong>{money(pending(paying.total, paying.paid))}</strong> de{' '}
+              {money(Number(paying.total))}.
+            </p>
+            <Field label="Monto del abono $">
+              <input
+                inputMode="decimal"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                placeholder="0.00"
+                required
+              />
+            </Field>
+            <Field label="Nota (opcional)">
+              <input
+                value={payNote}
+                onChange={(e) => setPayNote(e.target.value)}
+                placeholder="Detalle corto"
+                maxLength={200}
+              />
+            </Field>
+            {payError && <p className="bad">{payError}</p>}
+            <Button type="submit" busy={payBusy}>
+              Guardar abono
+            </Button>
+          </form>
+        </Modal>
+      )}
+    </div>
+  )
+}
