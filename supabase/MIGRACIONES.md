@@ -16,13 +16,15 @@ ninguna tabla del POS.
 
 Estado (diciembre 2026):
 
-- `0001_finance_tables.sql` — PENDIENTE de aplicar (2026-12-05): crea
+- `0001_finance_tables.sql` — APLICADA 2026-12-05 ~20:51 CST: crea
   `finance_entries` (registros manuales de ingresos/egresos, ámbito
   personal/negocio), `finance_debts` + `finance_debt_payments` (deudas por
   pagar y por cobrar con abonos) y `finance_loans` +
   `finance_loan_payments` (préstamos otorgados y obtenidos con abonos), con
   RLS de un solo usuario (`auth.uid() = user_id`) y triggers que mantienen
-  `paid` al día con la suma de los abonos. Al aplicar, verificar: que
-  existan las 5 tablas y sus políticas, y que un `insert` en
+  `paid` al día con la suma de los abonos. Verificado: las 5 tablas existen
+  en `public` y los 2 triggers `finance_*_payments_sync` existen (REST
+  confirma 42501 = existe sin permiso anon, como corresponde al revoke).
+  Pendiente de verificar en la app: que un `insert` en
   `finance_debt_payments` actualice `paid` en la deuda (trigger
   `finance_debt_payments_sync`).
