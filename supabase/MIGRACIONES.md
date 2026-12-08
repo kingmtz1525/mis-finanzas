@@ -28,3 +28,34 @@ Estado (diciembre 2026):
   Pendiente de verificar en la app: que un `insert` en
   `finance_debt_payments` actualice `paid` en la deuda (trigger
   `finance_debt_payments_sync`).
+
+- `0002_accounts_transactions.sql` — PENDIENTE de aplicar: crea 12 tablas
+  de cuentas y movimientos, todas con prefijo `finance_`:
+  `finance_accounts` (cuentas: efectivo, banco, ahorro, débito, crédito,
+  inversión, activo, préstamo, hipoteca, deuda, por_cobrar),
+  `finance_transactions` (movimientos: gasto, ingreso, transferencia entre
+  cuentas, con categoría, beneficiario, estado, etiquetas y comisión de
+  transferencia solo en transferencias), `finance_transaction_splits`
+  (desglose de un movimiento en varias categorías),
+  `finance_categories` (categorías de gasto e ingreso),
+  `finance_budgets` (presupuestos por categoría o por grupo, con periodo,
+  límite y umbral de alerta), `finance_credit_cards` (límite, día de corte
+  y día de pago por cuenta de crédito), `finance_installments` (compras a
+  meses, con o sin intereses), `finance_tags` +
+  `finance_transaction_tags` (etiquetas), `finance_payees`
+  (beneficiarios y comercios), `finance_recurring_rules` (movimientos
+  recurrentes) y `finance_exchange_rates` (tipos de cambio en MXN).
+  RLS con el mismo patrón de la 0001: cada usuario solo ve y toca sus
+  propios registros (`auth.uid() = user_id`); los splits y las etiquetas
+  de un movimiento solo si el movimiento es del usuario. Excepción:
+  `finance_exchange_rates` no lleva `user_id` y su política es abierta
+  para `authenticated` (los tipos de cambio se comparten). Sin funciones
+  ni triggers: los saldos y disponibles se calculan en la app; la suma de
+  los splits se valida en la app (los inserts llegan en peticiones
+  separadas y un trigger por fila fallaría en los intermedios). Sin datos
+  de ejemplo: la migración solo crea estructura, ningún INSERT.
+  Advertencia: la tabla de categorías se llama `finance_categories` y NO
+  `categories` porque ya existe una `public.categories` del POS
+  (categorías de productos); usar ese nombre chocaría con ella.
+  Verificación por REST: 42501 = la tabla existe con RLS (sin permiso
+  anon, como corresponde al revoke); 404 PGRST205 = la tabla no existe.

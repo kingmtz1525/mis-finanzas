@@ -1,16 +1,105 @@
-import { useEffect, useState } from 'react'
-import { buildSummary, monthLabel, type Summary } from '../lib/finance'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { buildSummary, monthLabel, pending, type Debt, type Loan, type Summary } from '../lib/finance'
+import {
+  accountBalances,
+  budgetSpent,
+  creditCardUsage,
+  monthTotals,
+  monthlySeries,
+  netWorth,
+  totalCash,
+  upcomingCardPayments,
+  type Account,
+  type Budget,
+  type Category,
+  type CreditCard,
+  type Installment,
+  type Tx,
+  type TxSplit,
+} from '../lib/finance2'
 import { fetchDebts, fetchLoans, fetchManualEntries, fetchPosTotals } from '../lib/data'
+import {
+  fetchAccounts,
+  fetchAllSplits,
+  fetchBudgets,
+  fetchCategories,
+  fetchCreditCards,
+  fetchInstallments,
+  fetchTransactions,
+} from '../lib/data2'
 import { money } from '../lib/money'
+
+interface NewData {
+  accounts: Account[]
+  txs: Tx[]
+  splits: TxSplit[]
+  categories: Category[]
+  budgets: Budget[]
+  cards: (CreditCard & { account: Account })[]
+  installments: Installment[]
+}
+
+const NOW = () => new Date()
+
+/** Gráfica de barras (SVG hecho a mano): ingresos vs gastos de los últimos 6 meses. */
+function CashChart({ series }: { series: { label: string; ingresos: number; gastos: number }[] }) {
+  const max = Math.max(1, ...series.flatMap((s) => [s.ingresos, s.gastos]))
+  const W = 600
+  const H = 200
+  const base = 170
+  const slot = W / series.length
+  const barW = Math.min(34, (slot - 16) / 2)
+  if (series.every((s) => s.ingresos === 0 && s.gastos === 0)) {
+    return <p className="muted">Sin movimientos en los últimos 6 meses.</p>
+  }
+  return (
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ingresos y gastos por mes">
+      <line x1="0" y1={base} x2={W} y2={base} stroke="var(--line)" strokeWidth="1" />
+      {series.map((s, i) => {
+        const cx = slot * i + slot / 2
+        const hI = (s.ingresos / max) * 130
+        const hG = (s.gastos / max) * 130
+        return (
+          <g key={s.label}>
+            <rect x={cx - barW - 2} y={base - hI} width={barW} height={hI} rx="3" fill="var(--ok)" />
+            <rect x={cx + 2} y={base - hG} width={barW} height={hG} rx="3" fill="var(--err)" />
+            {s.ingresos > 0 && (
+              <text x={cx - barW / 2 - 2} y={base - hI - 5} textAnchor="middle" className="chart-value">
+                {Math.round(s.ingresos)}
+              </text>
+            )}
+            {s.gastos > 0 && (
+              <text x={cx + barW / 2 + 2} y={base - hG - 5} textAnchor="middle" className="chart-value">
+                {Math.round(s.gastos)}
+              </text>
+            )}
+            <text x={cx} y={base + 16} textAnchor="middle" className="chart-label">
+              {s.label}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 
 export default function Home({ userId }: { userId: string }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<NewData | null>(null)
+  const [dataError, setDataError] = useState<string | null>(null)
+  const [debtsLoans, setDebtsLoans] = useState<{ debts: Debt[]; loans: Loan[] }>({
+    debts: [],
+    loans: [],
+  })
 
   useEffect(() => {
     let alive = true
     async function load() {
+      // Resumen del v0 (manual + POS automático + deudas/préstamos): no depende
+      // de las tablas nuevas, así que se carga aunque la migración 0002 falte.
       try {
         const [manual, debtsPagar, debtsCobrar, loansOtorgados, loansObtenidos, pos] =
           await Promise.all([
@@ -22,6 +111,9 @@ export default function Home({ userId }: { userId: string }) {
             fetchPosTotals(),
           ])
         if (!alive) return
+        const debts = [...debtsPagar, ...debtsCobrar]
+        const loans = [...loansOtorgados, ...loansObtenidos]
+        setDebtsLoans({ debts, loans })
         setSummary(
           buildSummary({
             manual,
@@ -29,12 +121,33 @@ export default function Home({ userId }: { userId: string }) {
             posSalesMonth: pos.salesMonth,
             posPurchasesAll: pos.purchasesAll,
             posPurchasesMonth: pos.purchasesMonth,
-            debts: [...debtsPagar, ...debtsCobrar],
-            loans: [...loansOtorgados, ...loansObtenidos],
+            debts,
+            loans,
           }),
         )
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar el resumen')
+      }
+      // Datos nuevos (cuentas, movimientos, presupuestos, tarjetas). Si las
+      // tablas de la migración 0002 aún no existen, se muestra un aviso y el
+      // resto del tablero sigue funcionando.
+      try {
+        const [accounts, txs, splits, categories, budgets, cards, installments] =
+          await Promise.all([
+            fetchAccounts(userId),
+            fetchTransactions(userId),
+            fetchAllSplits(userId),
+            fetchCategories(userId),
+            fetchBudgets(userId),
+            fetchCreditCards(userId),
+            fetchInstallments(userId),
+          ])
+        if (!alive) return
+        setData({ accounts, txs, splits, categories, budgets, cards, installments })
+      } catch (e) {
+        if (alive) {
+          setDataError(e instanceof Error ? e.message : 'No se pudieron cargar las cuentas')
+        }
       } finally {
         if (alive) setLoading(false)
       }
@@ -45,20 +158,245 @@ export default function Home({ userId }: { userId: string }) {
     }
   }, [userId])
 
+  const [now] = useState(() => NOW())
+  const month = useMemo(
+    () => (data ? monthTotals(data.txs, now.getFullYear(), now.getMonth()) : null),
+    [data, now],
+  )
+  const series = useMemo(() => (data ? monthlySeries(data.txs, 6, now) : []), [data, now])
+  const worth = useMemo(() => (data ? netWorth(data.accounts, data.txs) : null), [data])
+  const cash = useMemo(() => (data ? totalCash(data.accounts, data.txs) : 0), [data])
+  const balances = useMemo(
+    () => (data ? accountBalances(data.accounts, data.txs) : {}),
+    [data],
+  )
+
+  const budgetRows = useMemo(() => {
+    if (!data) return []
+    return data.budgets
+      .filter((b) => b.is_active)
+      .map((b) => ({ budget: b, spent: budgetSpent(b, data.txs, data.splits, data.categories, now) }))
+      .sort((a, b) => b.spent.percent - a.spent.percent)
+      .slice(0, 4)
+  }, [data, now])
+
+  const upcoming = useMemo(() => {
+    if (!data) return []
+    const items: { label: string; due: Date; amount: number }[] = []
+    for (const d of debtsLoans.debts) {
+      const left = pending(d.total, d.paid)
+      if (left > 0 && d.due_date) {
+        items.push({
+          label: `Deuda · ${d.person}`,
+          due: new Date(`${d.due_date}T00:00:00`),
+          amount: left,
+        })
+      }
+    }
+    for (const l of debtsLoans.loans) {
+      const left = pending(l.total, l.paid)
+      if (left > 0 && l.due_date) {
+        items.push({
+          label: `Préstamo · ${l.person}`,
+          due: new Date(`${l.due_date}T00:00:00`),
+          amount: left,
+        })
+      }
+    }
+    for (const p of upcomingCardPayments(data.cards, data.accounts, data.txs, now)) {
+      const card = data.cards.find((c) => c.id === p.cardId)
+      if (card && p.amount > 0) {
+        items.push({ label: `Tarjeta · ${card.account.name}`, due: p.dueDate, amount: p.amount })
+      }
+    }
+    const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30)
+    return items
+      .filter((i) => i.due <= limit)
+      .sort((a, b) => a.due.getTime() - b.due.getTime())
+      .slice(0, 5)
+  }, [data, debtsLoans, now])
+
+  const cardRows = useMemo(() => {
+    if (!data) return []
+    return data.cards.map((card) => ({
+      card,
+      usage: creditCardUsage(card, balances[card.account_id] ?? 0),
+    }))
+  }, [data, balances])
+
+  const budgetName = (b: Budget) => {
+    if (b.category_id) {
+      return data?.categories.find((c) => c.id === b.category_id)?.name ?? 'Categoría'
+    }
+    return b.group_name ? `Grupo ${b.group_name}` : 'Presupuesto'
+  }
+
   return (
     <div className="page">
       <h1 className="page-title">Resumen</h1>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
-      {summary && (
+
+      {dataError && (
+        <div className="card">
+          <strong>Cuentas y movimientos aún no disponibles</strong>
+          <p className="muted small">
+            Faltan las tablas de la migración 0002 en la base de datos. Cuando se apliquen,
+            aquí verás tus cuentas, movimientos, presupuestos y tarjetas.
+          </p>
+        </div>
+      )}
+
+      {data && (
         <div className="stack">
           <div className="card hero-card">
-            <span className="muted">Saldo total</span>
-            <strong className="hero-amount">{money(summary.saldo)}</strong>
+            <span className="muted">Saldo total de cuentas</span>
+            <strong className="hero-amount">{money(cash)}</strong>
             <span className="muted">
-              Ingresos {money(summary.ingresos)} · Egresos {money(summary.egresos)}
+              Patrimonio neto {money(worth?.neto ?? 0)} · Activos {money(worth?.activos ?? 0)} ·
+              Pasivos {money(worth?.pasivos ?? 0)}
             </span>
           </div>
+          <div className="grid-2">
+            <div className="card stat-card">
+              <span className="muted">Ingresos del mes</span>
+              <strong>{money(month?.ingresos ?? 0)}</strong>
+            </div>
+            <div className="card stat-card">
+              <span className="muted">Gastos del mes</span>
+              <strong>{money(month?.gastos ?? 0)}</strong>
+              <span className="muted small">Balance {money(month?.balance ?? 0)}</span>
+            </div>
+          </div>
+
+          <div className="quick-grid">
+            <Link className="quick-btn" to="/movimientos">
+              + Registrar movimiento
+              <small>Gasto, ingreso o transferencia</small>
+            </Link>
+            <Link className="quick-btn" to="/cuentas">
+              Cuentas
+              <small>{data.accounts.filter((a) => a.is_active).length} activas</small>
+            </Link>
+            <Link className="quick-btn" to="/presupuestos">
+              Presupuestos
+              <small>{data.budgets.filter((b) => b.is_active).length} activos</small>
+            </Link>
+            <Link className="quick-btn" to="/tarjetas">
+              Tarjetas
+              <small>{data.cards.length} registradas</small>
+            </Link>
+          </div>
+
+          <div className="card">
+            <h2>Ingresos y gastos · últimos 6 meses</h2>
+            <p className="muted small">
+              <span style={{ color: 'var(--ok)' }}>■</span> Ingresos{' '}
+              <span style={{ color: 'var(--err)' }}>■</span> Gastos · las transferencias no
+              cuentan
+            </p>
+            <CashChart series={series} />
+          </div>
+
+          <div className="card">
+            <h2>Comparación con meses anteriores</h2>
+            {series.length === 0 ? (
+              <p className="muted">Sin datos todavía.</p>
+            ) : (
+              <ul className="list">
+                {[...series].reverse().map((s) => (
+                  <li key={s.label} className="list-row">
+                    <span>{s.label}</span>
+                    <span className="row-end">
+                      <span className="muted small">+{money(s.ingresos)}</span>
+                      <span className="muted small">−{money(s.gastos)}</span>
+                      <strong>{money(s.ingresos - s.gastos)}</strong>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>Presupuestos</h2>
+            {budgetRows.length === 0 ? (
+              <p className="muted">
+                Aún no hay presupuestos. <Link to="/presupuestos">Crea el primero</Link>.
+              </p>
+            ) : (
+              <div className="stack">
+                {budgetRows.map(({ budget, spent }) => (
+                  <div key={budget.id}>
+                    <div className="kv">
+                      <span>
+                        {budgetName(budget)} · {money(spent.spent)} de {money(budget.limit_amount)}
+                      </span>
+                      <strong>{spent.percent}%</strong>
+                    </div>
+                    <div className="bar-track">
+                      <div
+                        className={`bar-fill ${spent.percent >= 100 ? 'bar-fill-bad' : spent.percent >= 80 ? 'bar-fill-warn' : ''}`}
+                        style={{ width: `${Math.min(100, spent.percent)}%` }}
+                      />
+                    </div>
+                    {spent.alert && <p className="bad small">¡Alerta! Ya pasaste el umbral.</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>Próximos pagos · 30 días</h2>
+            {upcoming.length === 0 ? (
+              <p className="muted">Nada por vencer en los próximos 30 días.</p>
+            ) : (
+              <ul className="list">
+                {upcoming.map((u) => (
+                  <li key={`${u.label}-${u.due.toISOString()}`} className="list-row">
+                    <span>
+                      {u.label}
+                      <span className="muted small">
+                        {' '}
+                        · vence {u.due.toLocaleDateString('es-MX')}
+                      </span>
+                    </span>
+                    <strong>{money(u.amount)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {cardRows.length > 0 && (
+            <div className="card">
+              <h2>Tarjetas de crédito</h2>
+              <div className="stack">
+                {cardRows.map(({ card, usage }) => (
+                  <div key={card.id}>
+                    <div className="kv">
+                      <span>
+                        {card.account.name} · usado {money(usage.used)}
+                      </span>
+                      <strong>Disponible {money(usage.available)}</strong>
+                    </div>
+                    <div className="bar-track">
+                      <div
+                        className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-bad' : usage.percent >= 70 ? 'bar-fill-warn' : ''}`}
+                        style={{ width: `${Math.min(100, usage.percent)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {summary && (
+        <div className="stack">
           <div className="grid-2">
             <div className="card stat-card">
               <span className="muted">Te deben</span>
@@ -82,8 +420,8 @@ export default function Home({ userId }: { userId: string }) {
               <strong>{money(summary.negocioMesEgresos)}</strong>
             </div>
             <p className="muted small">
-              Las ventas y compras del POS entran en automático; lo que registres a mano
-              como negocio se suma aquí también.
+              Las ventas y compras del POS entran en automático; lo que registres a mano como
+              negocio se suma aquí también.
             </p>
           </div>
         </div>

@@ -13,6 +13,46 @@
   --ok: #166534;
   --err: #b3261e;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 14px rgb(0 0 0 / 0.05);
+  --input-bg: #ffffff;
+  --tag-bg: #eef2ee;
+  --bar-track: #e8eae6;
+  --warn: #b45309;
+}
+
+/* Tema oscuro (se activa con data-theme="dark" en <html>). */
+[data-theme='dark'] {
+  --accent: #4ade80;
+  --accent-ink: #86efac;
+  --bg: #121417;
+  --card: #1c1f24;
+  --ink: #e8eaed;
+  --muted: #9aa0a6;
+  --line: #2a2e35;
+  --ok: #4ade80;
+  --err: #f28b82;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.3);
+  --input-bg: #26292f;
+  --tag-bg: #26292f;
+  --bar-track: #2a2e35;
+  --warn: #fbbc04;
+}
+
+/* Tema AMOLED: negro puro. */
+[data-theme='amoled'] {
+  --accent: #4ade80;
+  --accent-ink: #86efac;
+  --bg: #000000;
+  --card: #0a0a0a;
+  --ink: #e8eaed;
+  --muted: #9aa0a6;
+  --line: #1f1f1f;
+  --ok: #4ade80;
+  --err: #f28b82;
+  --shadow: none;
+  --input-bg: #111111;
+  --tag-bg: #1a1a1a;
+  --bar-track: #1f1f1f;
+  --warn: #fbbc04;
 }
 
 * { box-sizing: border-box; }
@@ -81,31 +121,45 @@ button { font: inherit; }
 
 .appbar-spacer { flex: 1; }
 
-.main-nav {
+/* Menú inferior (la app es primero para Android). */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.25rem 0.9rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+  justify-content: space-around;
+  gap: 0.2rem;
+  padding: 0.45rem 0.4rem calc(env(safe-area-inset-bottom) + 0.45rem);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.06);
 }
 
-.nav-link {
-  padding: 0.5rem 0.8rem;
-  border-radius: 999px;
+.bottom-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-height: 52px;
+  padding: 0.35rem 0.1rem;
+  border: none;
+  background: none;
   color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
   text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  border: 1px solid transparent;
+  cursor: pointer;
+  border-radius: 12px;
 }
 
-.nav-link-on {
-  color: var(--accent-ink);
-  background: #e3efe4;
-  border-color: #bcd8bf;
-}
+.bottom-tab-icon { font-size: 1.25rem; line-height: 1; }
 
-.content { padding: 1rem 0.9rem 3rem; max-width: 720px; margin: 0 auto; }
+.bottom-tab-on { color: var(--accent-ink); background: var(--tag-bg); }
+
+.content { padding: 1rem 0.9rem 6.5rem; max-width: 720px; margin: 0 auto; }
 
 .page { display: flex; flex-direction: column; gap: 1rem; }
 
@@ -221,7 +275,7 @@ button { font: inherit; }
   display: inline-block;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: #eef2ee;
+  background: var(--tag-bg);
   color: var(--accent-ink);
   font-size: 0.78rem;
   font-weight: 700;
@@ -236,18 +290,18 @@ button { font: inherit; }
 
 .field-hint { color: var(--muted); font-size: 0.85rem; }
 
-input {
+input, select, textarea {
   font: inherit;
   min-height: 48px;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--ink);
   width: 100%;
 }
 
-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 
 /* Listas */
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -344,4 +398,76 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-colo
 
 @media (min-width: 700px) {
   .overlay { align-items: center; }
+}
+
+/* Barras de presupuesto y de tarjetas */
+.bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bar-track);
+  overflow: hidden;
+}
+
+.bar-fill { height: 100%; border-radius: 999px; background: var(--ok); }
+.bar-fill-warn { background: var(--warn); }
+.bar-fill-bad { background: var(--err); }
+
+/* Gráfica de barras (SVG hecho a mano, sin librerías) */
+.chart { width: 100%; height: auto; display: block; }
+.chart-label { font-size: 10px; fill: var(--muted); }
+.chart-value { font-size: 10px; font-weight: 700; fill: var(--ink); }
+
+/* Accesos rápidos del tablero */
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.85rem;
+}
+
+.quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  text-align: left;
+}
+
+.quick-btn small { color: var(--muted); font-weight: 600; }
+
+/* Menú "Más" */
+.more-list { display: flex; flex-direction: column; gap: 0.5rem; }
+
+.more-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* El checkbox no es un campo de texto: no lleva ancho completo ni 48px. */
+input[type='checkbox'] {
+  width: auto;
+  min-height: auto;
+  padding: 0;
+  accent-color: var(--accent);
 }

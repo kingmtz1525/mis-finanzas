@@ -5,11 +5,28 @@ misma base de datos: las ventas del POS entran solas como ingresos del
 negocio y las compras como egresos. Lo personal, las deudas y los préstamos
 se registran a mano.
 
-## Estado (v0, 2026-12-05)
+## Estado (Fase 1, 2026-12-07)
 
 - Login con correo y contraseña (Supabase Auth, mismo usuario del POS).
-- Resumen: saldo total, cuánto te deben, cuánto debes, e ingresos/egresos
-  del negocio del mes (automático del POS + manual de negocio).
+- Resumen: saldo total de cuentas, patrimonio neto, ingresos/egresos del mes,
+  balance mensual, negocio del mes (automático del POS + manual), lo que te
+  deben y lo que debes, próximos pagos a 30 días, presupuestos con % consumido
+  y gráfica de ingresos/gastos de los últimos 6 meses con comparativa mensual.
+  Sin datos, todo se muestra en cero/vacío: nunca hay cifras inventadas.
+- Cuentas: efectivo, banco, ahorro, débito, crédito, inversión, activo,
+  préstamo, hipoteca, deuda y por cobrar; cada una con saldo individual
+  (calculado en la app), historial de movimientos y moneda (MXN por defecto).
+- Movimientos: gastos, ingresos y transferencias entre cuentas propias (que
+  nunca cuentan como ingreso ni gasto; solo su comisión es gasto), con
+  categoría, desglose por varias categorías, beneficiario, estado (pendiente,
+  confirmado, conciliado), fecha y hora, nota y duplicación. Búsqueda y
+  filtros por tipo, cuenta, categoría, estado y mes.
+- Presupuestos por categoría o grupo (diario, semanal, mensual, trimestral,
+  anual, personalizado) con límite, % consumido y alerta al llegar al umbral.
+- Tarjetas de crédito: límite, utilizado, disponible, fecha de corte y fecha
+  límite de pago, compras a meses (MSI y con intereses) con seguimiento de
+  cuotas, y registro de pagos como transferencia.
+- Menú inferior (primero para Android), modo claro / oscuro / AMOLED.
 - Ingresos y Egresos: lista manual por ámbito (personal/negocio) + lo
   automático del POS del mes, etiquetado "POS · Automático"; alta manual
   (monto, categoría, fecha, nota) y borrado de manuales.
@@ -17,6 +34,25 @@ se registran a mano.
   (persona, monto total, fecha límite, nota) y abonos (el abonado actualiza
   `paid` por trigger; saldada cuando `paid >= total`).
 - PWA instalable (manifest "MIS FINANZAS"), todo gratis.
+
+## Base de datos
+
+La migración `supabase/migrations/0001_finance_tables.sql` crea las 5
+tablas propias (`finance_entries`, `finance_debts`, `finance_debt_payments`,
+`finance_loans`, `finance_loan_payments`) con RLS de un solo usuario.
+**Aplicada 2026-12-05.**
+
+La migración `supabase/migrations/0002_accounts_transactions.sql` crea 12
+tablas nuevas (`finance_accounts`, `finance_transactions`,
+`finance_transaction_splits`, `finance_categories`, `finance_budgets`,
+`finance_credit_cards`, `finance_installments`, `finance_tags`,
+`finance_transaction_tags`, `finance_payees`, `finance_recurring_rules`,
+`finance_exchange_rates`) con el mismo patrón RLS. **Pendiente de aplicar**
+(ver `supabase/MIGRACIONES.md`): sin ella, la app muestra un aviso en el
+tablero y las secciones nuevas no cargan, pero el resto sigue funcionando.
+No toca ninguna tabla del POS ni las tablas de la 0001. La tabla de
+categorías se llama `finance_categories` porque `public.categories` ya existe
+en el POS.
 
 ## Desarrollo
 
