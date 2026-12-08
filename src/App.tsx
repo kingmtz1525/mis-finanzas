@@ -20,7 +20,12 @@ import CalendarPage from './pages/CalendarPage'
 import AssistantPage from './pages/AssistantPage'
 import LockPage from './pages/LockPage'
 import SecurityPage from './pages/SecurityPage'
+import TrashPage from './pages/TrashPage'
+import TripsPage from './pages/TripsPage'
+import HouseholdPage from './pages/HouseholdPage'
 import { getSettings, hasPin } from './lib/pin'
+import { setReadOnlyMode, useReadOnly } from './lib/readOnly'
+import { claimPendingInvites } from './lib/household'
 import { useAutoLock } from './lib/useAutoLock'
 import { Modal } from './ui/ui'
 
@@ -57,6 +62,9 @@ const MORE_LINKS = [
   { to: '/asistente', label: 'Asistente financiero' },
   { to: '/objetivos', label: 'Objetivos de ahorro' },
   { to: '/calendario', label: 'Calendario financiero' },
+  { to: '/viajes', label: 'Viajes' },
+  { to: '/papelera', label: 'Papelera' },
+  { to: '/hogar', label: 'Hogar' },
   { to: '/seguridad', label: 'Seguridad y PIN' },
   { to: '/ingresos', label: 'Ingresos' },
   { to: '/egresos', label: 'Egresos' },
@@ -76,6 +84,7 @@ function Shell({ session }: { session: Session }) {
   const [locked, setLocked] = useState(false)
   const [pinEnabled, setPinEnabled] = useState(false)
   const [lockTimeout, setLockTimeout] = useState(5)
+  const readOnly = useReadOnly()
   const location = useLocation()
   const didInitialCheck = useRef(false)
 
@@ -86,6 +95,9 @@ function Shell({ session }: { session: Session }) {
         if (!alive) return
         setPinEnabled(hasPin(s))
         setLockTimeout(s?.lock_timeout_minutes ?? 5)
+        // Modo solo lectura (Fase 4): el almacén en memoria se reinicia en
+        // cada recarga, así que se sincroniza desde los ajustes guardados.
+        setReadOnlyMode(s?.read_only ?? false)
         if (!didInitialCheck.current) {
           didInitialCheck.current = true
           if (hasPin(s)) setLocked(true)
@@ -126,6 +138,12 @@ function Shell({ session }: { session: Session }) {
           Más
         </button>
       </header>
+      {readOnly && (
+        <div className="readonly-banner" role="status">
+          Modo solo lectura activo — todo es consultable, nada se puede cambiar. Desactívalo
+          en Seguridad y PIN.
+        </div>
+      )}
       <main className="content">
         <Routes>
           <Route path="/" element={<Home userId={userId} />} />
@@ -140,6 +158,12 @@ function Shell({ session }: { session: Session }) {
           <Route path="/objetivos" element={<GoalsPage userId={userId} />} />
           <Route path="/calendario" element={<CalendarPage userId={userId} />} />
           <Route path="/asistente" element={<AssistantPage userId={userId} />} />
+          <Route path="/viajes" element={<TripsPage userId={userId} />} />
+          <Route path="/papelera" element={<TrashPage userId={userId} />} />
+          <Route
+            path="/hogar"
+            element={<HouseholdPage userId={userId} userEmail={session.user.email ?? ''} />}
+          />
           <Route path="/seguridad" element={<SecurityPage userId={userId} />} />
           <Route path="/ingresos" element={<EntriesPage userId={userId} kind="ingreso" />} />
           <Route path="/egresos" element={<EntriesPage userId={userId} kind="egreso" />} />
@@ -213,6 +237,7 @@ function Shell({ session }: { session: Session }) {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
+  const didClaimInvites = useRef(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -224,6 +249,18 @@ export default function App() {
     })
     return () => listener.subscription.unsubscribe()
   }, [])
+
+  // Reclamar invitaciones pendientes del hogar al iniciar sesión (Fase 4):
+  // una vez por sesión; si falla (p. ej. modo solo lectura), se ignora y el
+  // usuario puede unirse desde la página Hogar.
+  useEffect(() => {
+    const email = session?.user?.email
+    if (!email || didClaimInvites.current) return
+    didClaimInvites.current = true
+    void claimPendingInvites(email).catch(() => {
+      /* sin invitaciones o sin permiso: se sigue normal */
+    })
+  }, [session])
 
   if (!ready) return <div className="page muted">Cargando…</div>
   if (!session) return <Login />

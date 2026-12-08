@@ -4,6 +4,7 @@
 // Sigue el patrón de data.ts: supabase.from(...).select/insert/update/delete
 // y throw err(error). Los cálculos viven en finance2.ts, no aquí.
 import { supabase } from './supabase'
+import { assertWritable } from './readOnly'
 import { round2 } from './money'
 import {
   validateSplits,
@@ -36,12 +37,15 @@ const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
 
 // ---------------------------------------------------------------- cuentas ---
+// NOTA (Fase 4, hogar): estas consultas ya NO filtran por user_id. La
+// visibilidad la gobierna RLS en la base: el usuario ve sus filas y las
+// compartidas de su hogar (cuentas, movimientos y presupuestos). Un
+// no-miembro no ve nada, aunque quite el filtro.
 
-export async function fetchAccounts(userId: string): Promise<Account[]> {
+export async function fetchAccounts(): Promise<Account[]> {
   const { data, error } = await supabase
     .from('finance_accounts')
     .select('*')
-    .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .limit(500)
   if (error) throw err(error)
@@ -55,6 +59,7 @@ export async function createAccount(input: {
   currency?: string
   initialBalance: number
 }): Promise<Account> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_accounts')
     .insert({
@@ -74,6 +79,7 @@ export async function updateAccount(
   id: string,
   patch: { name?: string; currency?: string; is_active?: boolean },
 ): Promise<void> {
+  assertWritable()
   const row: Record<string, unknown> = {}
   if (patch.name !== undefined) row.name = patch.name.trim()
   if (patch.currency !== undefined) row.currency = patch.currency.toUpperCase()
@@ -87,12 +93,14 @@ async function accountHasTransactions(accountId: string): Promise<boolean> {
     .from('finance_transactions')
     .select('id')
     .or(`account_id.eq.${accountId},dest_account_id.eq.${accountId}`)
+    .is('deleted_at', null)
     .limit(1)
   if (error) throw err(error)
   return (data?.length ?? 0) > 0
 }
 
 export async function deleteAccount(id: string): Promise<void> {
+  assertWritable()
   if (await accountHasTransactions(id)) {
     throw new Error('Esta cuenta tiene movimientos. Desactívala en vez de borrarla.')
   }
@@ -113,13 +121,12 @@ export interface FetchTransactionsOpts {
 }
 
 export async function fetchTransactions(
-  userId: string,
   opts: FetchTransactionsOpts = {},
 ): Promise<Tx[]> {
   let q = supabase
     .from('finance_transactions')
     .select('*')
-    .eq('user_id', userId)
+    .is('deleted_at', null)
     .order('occurred_at', { ascending: false })
     .limit(1000)
   if (opts.type) q = q.eq('type', opts.type)
@@ -149,13 +156,14 @@ export async function fetchSplits(transactionId: string): Promise<TxSplit[]> {
   return (data ?? []) as TxSplit[]
 }
 
-export async function fetchAllSplits(userId: string): Promise<TxSplit[]> {
+export async function fetchAllSplits(): Promise<TxSplit[]> {
   // Dos pasos (el join con !inner complica los tipos): primero los ids de
-  // las transacciones del usuario y luego sus splits en lotes.
+  // las transacciones visibles (propias o del hogar, según RLS) y luego
+  // sus splits en lotes.
   const { data: txRows, error: txError } = await supabase
     .from('finance_transactions')
     .select('id')
-    .eq('user_id', userId)
+    .is('deleted_at', null)
     .limit(1000)
   if (txError) throw err(txError)
   const ids = (txRows ?? []).map((r) => r.id as string)
@@ -179,13 +187,13 @@ export interface TxTag {
   tag_id: string
 }
 
-/** Todas las relaciones movimiento ↔ etiqueta del usuario (mismo patrón
+/** Todas las relaciones movimiento ↔ etiqueta visibles (mismo patrón
  *  en dos pasos que fetchAllSplits). */
-export async function fetchAllTransactionTags(userId: string): Promise<TxTag[]> {
+export async function fetchAllTransactionTags(): Promise<TxTag[]> {
   const { data: txRows, error: txError } = await supabase
     .from('finance_transactions')
     .select('id')
-    .eq('user_id', userId)
+    .is('deleted_at', null)
     .limit(1000)
   if (txError) throw err(txError)
   const ids = (txRows ?? []).map((r) => r.id as string)
@@ -220,6 +228,7 @@ export interface CreateTransactionInput {
   transferFee?: number
   isRecurring?: boolean
   recurringRuleId?: string | null
+  tripId?: string | null
 }
 
 export interface SplitInput {
@@ -231,6 +240,7 @@ export async function createTransaction(
   input: CreateTransactionInput,
   splits?: SplitInput[],
 ): Promise<Tx> {
+  assertWritable()
   if (input.type === 'transferencia') {
     if (!input.destAccountId) {
       throw new Error('La transferencia necesita una cuenta destino.')
@@ -261,6 +271,7 @@ export async function createTransaction(
       transfer_fee: round2(input.transferFee ?? 0),
       is_recurring: input.isRecurring ?? false,
       recurring_rule_id: input.recurringRuleId ?? null,
+      trip_id: input.tripId ?? null,
     })
     .select()
     .single()
@@ -297,9 +308,11 @@ export async function updateTransaction(
     transferFee: number
     isRecurring?: boolean
     recurringRuleId?: string | null
+    tripId?: string | null
   }>,
   splits?: SplitInput[] | null,
 ): Promise<void> {
+  assertWritable()
   const row: Record<string, unknown> = {}
   if (patch.type !== undefined) row.type = patch.type
   if (patch.accountId !== undefined) row.account_id = patch.accountId
@@ -316,6 +329,7 @@ export async function updateTransaction(
   if (patch.transferFee !== undefined) row.transfer_fee = round2(patch.transferFee)
   if (patch.isRecurring !== undefined) row.is_recurring = patch.isRecurring
   if (patch.recurringRuleId !== undefined) row.recurring_rule_id = patch.recurringRuleId
+  if (patch.tripId !== undefined) row.trip_id = patch.tripId
 
   if (splits !== undefined && splits !== null) {
     let amount = patch.amount
@@ -354,7 +368,8 @@ export async function updateTransaction(
   }
 }
 
-export async function duplicateTransaction(id: string): Promise<Tx> {
+export async function duplicateTransaction(id: string, userId: string): Promise<Tx> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_transactions')
     .select('*')
@@ -363,7 +378,7 @@ export async function duplicateTransaction(id: string): Promise<Tx> {
   if (error) throw err(error)
   const orig = data as Tx
   const copy = await createTransaction({
-    userId: orig.user_id,
+    userId,
     type: orig.type,
     accountId: orig.account_id,
     destAccountId: orig.dest_account_id,
@@ -377,6 +392,7 @@ export async function duplicateTransaction(id: string): Promise<Tx> {
     status: 'confirmado',
     attachmentRef: orig.attachment_ref,
     transferFee: Number(orig.transfer_fee ?? 0),
+    tripId: orig.trip_id,
   })
   const splits = await fetchSplits(id)
   if (splits.length > 0) {
@@ -392,8 +408,44 @@ export async function duplicateTransaction(id: string): Promise<Tx> {
   return copy
 }
 
+/** Mover a la papelera (borrado suave, Fase 4): pone deleted_at. La fila
+ *  sigue en la base pero desaparece de listas, totales, informes y
+ *  presupuestos. Los splits no se tocan (siguen ligados al movimiento). */
 export async function deleteTransaction(id: string): Promise<void> {
-  // Los splits se borran por cascade en la base.
+  assertWritable()
+  const { error } = await supabase
+    .from('finance_transactions')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw err(error)
+}
+
+/** Movimientos en la papelera del usuario, los más recientes primero. */
+export async function fetchDeletedTransactions(userId: string): Promise<Tx[]> {
+  const { data, error } = await supabase
+    .from('finance_transactions')
+    .select('*')
+    .eq('user_id', userId)
+    .not('deleted_at', 'is', null)
+    .order('deleted_at', { ascending: false })
+    .limit(500)
+  if (error) throw err(error)
+  return (data ?? []) as Tx[]
+}
+
+/** Restaurar un movimiento de la papelera (deleted_at en null). */
+export async function restoreTransaction(id: string): Promise<void> {
+  assertWritable()
+  const { error } = await supabase
+    .from('finance_transactions')
+    .update({ deleted_at: null })
+    .eq('id', id)
+  if (error) throw err(error)
+}
+
+/** Eliminar definitivo: borra la fila (los splits caen por cascade). */
+export async function purgeTransaction(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase.from('finance_transactions').delete().eq('id', id)
   if (error) throw err(error)
 }
@@ -466,6 +518,7 @@ export async function createCategory(input: {
   icon?: string
   color?: string
 }): Promise<Category> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_categories')
     .insert({
@@ -486,6 +539,7 @@ export async function updateCategory(
   id: string,
   patch: { name?: string; groupName?: string; kind?: 'gasto' | 'ingreso'; is_active?: boolean },
 ): Promise<void> {
+  assertWritable()
   const row: Record<string, unknown> = {}
   if (patch.name !== undefined) row.name = patch.name.trim()
   if (patch.groupName !== undefined) row.group_name = patch.groupName.trim()
@@ -496,6 +550,7 @@ export async function updateCategory(
 }
 
 export async function deleteCategory(id: string): Promise<void> {
+  assertWritable()
   const [inTx, inSplits, inBudgets] = await Promise.all([
     supabase.from('finance_transactions').select('id').eq('category_id', id).limit(1),
     supabase.from('finance_transaction_splits').select('id').eq('category_id', id).limit(1),
@@ -513,11 +568,10 @@ export async function deleteCategory(id: string): Promise<void> {
 
 // ----------------------------------------------------------- presupuestos ---
 
-export async function fetchBudgets(userId: string): Promise<Budget[]> {
+export async function fetchBudgets(): Promise<Budget[]> {
   const { data, error } = await supabase
     .from('finance_budgets')
     .select('*')
-    .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .limit(500)
   if (error) throw err(error)
@@ -534,6 +588,7 @@ export async function createBudget(input: {
   customStart?: string | null
   customEnd?: string | null
 }): Promise<Budget> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_budgets')
     .insert({
@@ -565,6 +620,7 @@ export async function updateBudget(
     is_active?: boolean
   },
 ): Promise<void> {
+  assertWritable()
   const row: Record<string, unknown> = {}
   if (patch.categoryId !== undefined) row.category_id = patch.categoryId
   if (patch.groupName !== undefined) row.group_name = patch.groupName
@@ -579,6 +635,7 @@ export async function updateBudget(
 }
 
 export async function deleteBudget(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase.from('finance_budgets').delete().eq('id', id)
   if (error) throw err(error)
 }
@@ -618,6 +675,7 @@ export async function createCreditCard(input: {
   billingCycle?: string
   initialBalance?: number
 }): Promise<CreditCard> {
+  assertWritable()
   const account = await createAccount({
     userId: input.userId,
     type: 'credito',
@@ -648,6 +706,7 @@ export async function createCreditCard(input: {
 }
 
 export async function deleteCreditCard(id: string): Promise<void> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_credit_cards')
     .select('account_id')
@@ -692,6 +751,7 @@ export async function createInstallment(input: {
   interestRate?: number
   startDate: string
 }): Promise<Installment> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_installments')
     .insert({
@@ -710,6 +770,7 @@ export async function createInstallment(input: {
 }
 
 export async function updateInstallmentMonthsPaid(id: string, monthsPaid: number): Promise<void> {
+  assertWritable()
   const { error } = await supabase
     .from('finance_installments')
     .update({ months_paid: monthsPaid })
@@ -735,6 +796,7 @@ export async function createTag(input: {
   name: string
   color?: string
 }): Promise<Tag> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_tags')
     .insert({ user_id: input.userId, name: input.name.trim(), color: input.color ?? '#166534' })
@@ -762,6 +824,7 @@ export async function createPayee(input: {
   name: string
   kind?: string
 }): Promise<Payee> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_payees')
     .insert({
@@ -777,6 +840,7 @@ export async function createPayee(input: {
 
 /** Busca un beneficiario por nombre (sin acentos) o lo crea si no existe. */
 export async function findOrCreatePayee(userId: string, name: string): Promise<Payee | null> {
+  assertWritable()
   const clean = name.trim()
   if (!clean) return null
   const payees = await fetchPayees(userId)
@@ -814,6 +878,7 @@ export async function createRecurringRule(input: {
   note?: string
   transferFee?: number
 }): Promise<RecurringRule> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_recurring_rules')
     .insert({
@@ -857,6 +922,7 @@ export async function updateRecurringRule(
     transferFee?: number
   },
 ): Promise<void> {
+  assertWritable()
   const row: Record<string, unknown> = {}
   if (patch.name !== undefined) row.name = patch.name.trim()
   if (patch.type !== undefined) row.type = patch.type
@@ -877,6 +943,7 @@ export async function updateRecurringRule(
 }
 
 export async function deleteRecurringRule(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase.from('finance_recurring_rules').delete().eq('id', id)
   if (error) throw err(error)
 }
@@ -899,6 +966,7 @@ export async function upsertExchangeRate(input: {
   rateDate: string
   source?: string
 }): Promise<void> {
+  assertWritable()
   const { error } = await supabase.from('finance_exchange_rates').upsert(
     {
       currency: input.currency.toUpperCase(),

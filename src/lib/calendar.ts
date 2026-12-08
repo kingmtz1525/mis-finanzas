@@ -326,6 +326,8 @@ export function buildCalendarMonth(
         recurring_rule_id: rule.id,
         transfer_fee: Number(rule.transfer_fee ?? 0),
         created_at: occ.toISOString(),
+        deleted_at: null,
+        trip_id: null,
       }
       const effect = cashEffect(pseudoTx, input.accounts)
       const future = occ >= today

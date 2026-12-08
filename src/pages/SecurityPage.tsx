@@ -9,9 +9,11 @@ import {
   hasPin,
   setLockTimeout,
   setPin,
+  setReadOnly,
   verifyPin,
   type UserSettings,
 } from '../lib/pin'
+import { setReadOnlyMode } from '../lib/readOnly'
 import { Button } from '../ui/ui'
 
 const TIMEOUT_OPTIONS: { minutes: number; label: string }[] = [
@@ -41,6 +43,12 @@ export default function SecurityPage({ userId }: { userId: string }) {
   const [newPin, setNewPin] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  // Modo solo lectura (Fase 4): su propio flujo de verificación de PIN,
+  // separado del flujo de crear/cambiar/quitar PIN de arriba.
+  const [roBusy, setRoBusy] = useState(false)
+  const [roError, setRoError] = useState<string | null>(null)
+  const [roVerifying, setRoVerifying] = useState(false)
+  const [roPin, setRoPin] = useState('')
 
   async function load() {
     setLoading(true)
@@ -160,6 +168,58 @@ export default function SecurityPage({ userId }: { userId: string }) {
     }
   }
 
+  /** Guarda el nuevo valor del modo solo lectura en la base y en memoria. */
+  async function applyReadOnly(value: boolean) {
+    setRoBusy(true)
+    setRoError(null)
+    setSaved(null)
+    try {
+      await setReadOnly(userId, value)
+      setReadOnlyMode(value)
+      setSaved(value ? 'Modo solo lectura activado.' : 'Modo solo lectura desactivado.')
+      await load()
+    } catch (e) {
+      setRoError(e instanceof Error ? e.message : 'No se pudo guardar')
+    } finally {
+      setRoBusy(false)
+    }
+  }
+
+  /** Con PIN configurado pide el PIN actual antes de cambiar; sin PIN, directo. */
+  async function toggleReadOnly() {
+    if (roBusy) return
+    if (hasPin(settings)) {
+      setRoVerifying(true)
+      setRoPin('')
+      setRoError(null)
+      return
+    }
+    await applyReadOnly(!settings?.read_only)
+  }
+
+  /** Verificación del PIN actual para el modo solo lectura. */
+  async function submitRoPin(value: string) {
+    if (roBusy) return
+    setRoBusy(true)
+    setRoError(null)
+    try {
+      const ok = await verifyPin(userId, value)
+      if (!ok) {
+        setRoError('PIN actual incorrecto.')
+        setRoPin('')
+        return
+      }
+      setRoVerifying(false)
+      setRoPin('')
+      await applyReadOnly(!settings?.read_only)
+    } catch (e) {
+      setRoError(e instanceof Error ? e.message : 'No se pudo verificar el PIN.')
+      setRoPin('')
+    } finally {
+      setRoBusy(false)
+    }
+  }
+
   const stepTitle =
     step === 'current'
       ? 'Escribe tu PIN actual'
@@ -184,6 +244,7 @@ export default function SecurityPage({ userId }: { userId: string }) {
             <p className="muted" style={{ margin: 0 }}>
               PIN: {pinActive ? 'Activado' : 'Desactivado'}
               {' · '}Bloqueo por inactividad: {timeoutLabel(currentTimeout)}
+              {' · '}Modo solo lectura: {settings?.read_only ? 'Activado' : 'Desactivado'}
             </p>
           </div>
 
@@ -244,6 +305,46 @@ export default function SecurityPage({ userId }: { userId: string }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="card">
+            <strong>Modo solo lectura</strong>
+            <p className="muted" style={{ margin: 0 }}>
+              Cuando está activo no se puede crear, editar ni eliminar nada; todo sigue
+              consultable. Para activarlo o desactivarlo con PIN configurado, pide el PIN
+              actual.
+            </p>
+            <p style={{ margin: 0 }}>
+              Estado: {settings?.read_only ? 'Activado' : 'Desactivado'}
+            </p>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <Button onClick={() => void toggleReadOnly()} disabled={roBusy}>
+                {settings?.read_only
+                  ? 'Desactivar modo solo lectura'
+                  : 'Activar modo solo lectura'}
+              </Button>
+            </div>
+            {roVerifying && (
+              <div className="stack" style={{ alignItems: 'center' }}>
+                <p style={{ margin: 0 }}>Escribe tu PIN actual para cambiar el modo solo lectura</p>
+                <PinPad
+                  value={roPin}
+                  onChange={setRoPin}
+                  disabled={roBusy}
+                  onComplete={submitRoPin}
+                />
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setRoVerifying(false)
+                    setRoPin('')
+                    setRoError(null)
+                  }}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            )}
+            {roError && <p className="bad">{roError}</p>}
           </div>
         </div>
       )}

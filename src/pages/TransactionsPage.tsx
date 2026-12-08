@@ -23,6 +23,8 @@ import {
   type SplitInput,
 } from '../lib/data2'
 import { money, parseMoney } from '../lib/money'
+import { fetchTrips, type Trip } from '../lib/trips'
+import { useReadOnly } from '../lib/readOnly'
 import { Button, Field, Modal } from '../ui/ui'
 
 const norm = (s: string) =>
@@ -76,7 +78,9 @@ export default function TransactionsPage({ userId }: { userId: string }) {
   const [txs, setTxs] = useState<Tx[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [trips, setTrips] = useState<Trip[]>([])
   const [payeeNames, setPayeeNames] = useState<Record<string, string>>({})
+  const readOnly = useReadOnly()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -105,6 +109,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
   const [payeeName, setPayeeName] = useState('')
   const [note, setNote] = useState('')
   const [status, setStatus] = useState<TxStatus>('confirmado')
+  const [tripId, setTripId] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -112,15 +117,17 @@ export default function TransactionsPage({ userId }: { userId: string }) {
     setLoading(true)
     setError(null)
     try {
-      const [allTxs, accs, cats, payees] = await Promise.all([
-        fetchTransactions(userId),
-        fetchAccounts(userId),
+      const [allTxs, accs, cats, payees, allTrips] = await Promise.all([
+        fetchTransactions(),
+        fetchAccounts(),
         fetchCategories(userId),
         fetchPayees(userId),
+        fetchTrips(userId),
       ])
       setTxs(allTxs)
       setAccounts(accs)
       setCategories(cats)
+      setTrips(allTrips)
       setPayeeNames(Object.fromEntries(payees.map((p) => [p.id, p.name])))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar')
@@ -192,6 +199,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
     setPayeeName('')
     setNote('')
     setStatus('confirmado')
+    setTripId('')
     setFormError(null)
   }
 
@@ -212,6 +220,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
     setPayeeName(t.payee_id ? payeeNames[t.payee_id] ?? '' : '')
     setNote(t.note ?? '')
     setStatus(t.status)
+    setTripId(t.trip_id ?? '')
     setFormError(null)
     const existing = await fetchSplits(t.id)
     if (existing.length > 0) {
@@ -294,6 +303,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
             note: note.trim(),
             payeeId: payee?.id ?? null,
             status,
+            tripId: tripId || null,
             transferFee: formType === 'transferencia' ? feeValue : 0,
           },
           formType === 'transferencia' ? null : useSplits ? splitInputs ?? [] : [],
@@ -312,6 +322,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
             note: note.trim(),
             payeeId: payee?.id ?? null,
             status,
+            tripId: tripId || null,
             transferFee: formType === 'transferencia' ? feeValue : 0,
           },
           splitInputs,
@@ -339,7 +350,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
 
   async function duplicate(t: Tx) {
     try {
-      await duplicateTransaction(t.id)
+      await duplicateTransaction(t.id, userId)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo duplicar')
@@ -347,7 +358,8 @@ export default function TransactionsPage({ userId }: { userId: string }) {
   }
 
   async function remove(t: Tx) {
-    if (!window.confirm('¿Borrar este movimiento?')) return
+    if (!window.confirm('¿Mover este movimiento a la papelera? Puedes restaurarlo después.'))
+      return
     try {
       await deleteTransaction(t.id)
       await load()
@@ -373,7 +385,9 @@ export default function TransactionsPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Movimientos</h1>
-        <Button onClick={openCreate}>+ Movimiento</Button>
+        <Button onClick={openCreate} disabled={readOnly}>
+          + Movimiento
+        </Button>
       </div>
       <div className="chips">
         <button type="button" className="chip" onClick={() => shiftMonth(-1)}>
@@ -498,19 +512,39 @@ export default function TransactionsPage({ userId }: { userId: string }) {
                           {money(Number(t.amount))}
                         </strong>
                         {next ? (
-                          <button type="button" className="link" onClick={() => void advanceStatus(t)}>
+                          <button
+                            type="button"
+                            className="link"
+                            disabled={readOnly}
+                            onClick={() => void advanceStatus(t)}
+                          >
                             {STATUS_LABEL[t.status]} →
                           </button>
                         ) : (
                           <span className="tag tag-ok">{STATUS_LABEL[t.status]}</span>
                         )}
-                        <button type="button" className="link" onClick={() => void openEdit(t)}>
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={readOnly}
+                          onClick={() => void openEdit(t)}
+                        >
                           Editar
                         </button>
-                        <button type="button" className="link" onClick={() => void duplicate(t)}>
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={readOnly}
+                          onClick={() => void duplicate(t)}
+                        >
                           Duplicar
                         </button>
-                        <button type="button" className="link danger" onClick={() => void remove(t)}>
+                        <button
+                          type="button"
+                          className="link danger"
+                          disabled={readOnly}
+                          onClick={() => void remove(t)}
+                        >
                           Borrar
                         </button>
                       </span>
@@ -694,6 +728,18 @@ export default function TransactionsPage({ userId }: { userId: string }) {
                 placeholder="Detalle corto"
                 maxLength={300}
               />
+            </Field>
+            <Field label="Viaje (opcional)">
+              <select value={tripId} onChange={(e) => setTripId(e.target.value)}>
+                <option value="">Sin viaje</option>
+                {trips
+                  .filter((tr) => tr.is_active)
+                  .map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.name}
+                    </option>
+                  ))}
+              </select>
             </Field>
             <Field label="Estado">
               <select value={status} onChange={(e) => setStatus(e.target.value as TxStatus)}>

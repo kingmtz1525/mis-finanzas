@@ -56,6 +56,8 @@ function tx(partial: Partial<Tx>): Tx {
     recurring_rule_id: null,
     transfer_fee: 0,
     created_at: '',
+    deleted_at: null,
+    trip_id: null,
     ...partial,
   }
 }
@@ -188,6 +190,59 @@ describe('monthTotals', () => {
     const m = monthTotals(txs, 2026, 10)
     expect(m.ingresos).toBe(9999)
     expect(m.gastos).toBe(0)
+  })
+})
+
+describe('papelera: lo borrado no cuenta en ningún lado', () => {
+  const deletedAt = '2026-12-07T19:00:00'
+  it('un movimiento borrado no mueve el saldo de su cuenta', () => {
+    const a = account({ initial_balance: 1000 })
+    const txs = [
+      tx({ id: 't1', type: 'ingreso', amount: 500 }),
+      tx({ id: 't2', type: 'gasto', amount: 200, deleted_at: deletedAt }),
+    ]
+    expect(accountBalance(a, txs)).toBe(1500)
+  })
+  it('un gasto borrado con tarjeta no aumenta la deuda ni el patrimonio', () => {
+    const card = account({ id: 'cc', type: 'credito', initial_balance: 0 })
+    const txs = [tx({ id: 't1', account_id: 'cc', type: 'gasto', amount: 800, deleted_at: deletedAt })]
+    expect(accountBalance(card, txs)).toBe(0)
+    expect(netWorth([card], txs).pasivos).toBe(0)
+  })
+  it('lo borrado no entra en los totales del mes', () => {
+    const txs = [
+      tx({ id: 't1', type: 'ingreso', amount: 10000, occurred_at: '2026-12-01T09:00:00' }),
+      tx({ id: 't2', type: 'gasto', amount: 3000, occurred_at: '2026-12-10T09:00:00' }),
+      tx({ id: 't3', type: 'gasto', amount: 9000, occurred_at: '2026-12-11T09:00:00', deleted_at: deletedAt }),
+      tx({ id: 't4', type: 'ingreso', amount: 5000, occurred_at: '2026-12-12T09:00:00', deleted_at: deletedAt }),
+    ]
+    const m = monthTotals(txs, 2026, 11)
+    expect(m.ingresos).toBe(10000)
+    expect(m.gastos).toBe(3000)
+    expect(m.balance).toBe(7000)
+  })
+  it('lo borrado no gasta presupuesto', () => {
+    const cats = [category({ id: 'c1', name: 'Comida', group_name: 'Casa' })]
+    const budget: Budget = {
+      id: 'b1',
+      user_id: 'u',
+      category_id: 'c1',
+      group_name: null,
+      period: 'mensual',
+      limit_amount: 2000,
+      alert_threshold: 80,
+      custom_start: null,
+      custom_end: null,
+      is_active: true,
+      created_at: '',
+    }
+    const txs = [
+      tx({ id: 't1', type: 'gasto', amount: 500, category_id: 'c1', occurred_at: '2026-12-02T09:00:00' }),
+      tx({ id: 't2', type: 'gasto', amount: 900, category_id: 'c1', occurred_at: '2026-12-03T09:00:00', deleted_at: deletedAt }),
+    ]
+    const r = budgetSpent(budget, txs, [], cats, new Date(2026, 11, 7))
+    expect(r.spent).toBe(500)
+    expect(r.percent).toBe(25)
   })
 })
 

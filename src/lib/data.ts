@@ -2,6 +2,7 @@
 // app (migración 0001, pendiente de aplicar); sales y purchases se leen del
 // POS, solo lectura y solo ventas/compras completadas.
 import { supabase } from './supabase'
+import { assertWritable } from './readOnly'
 import { monthBounds } from './finance'
 import type { Debt, DebtDirection, EntryKind, Loan, LoanDirection, ManualEntry, Scope } from './finance'
 
@@ -41,6 +42,7 @@ export async function addManualEntry(input: {
   note: string
   entryDate: string
 }) {
+  assertWritable()
   const { error } = await supabase.from('finance_entries').insert({
     user_id: input.userId,
     scope: input.scope,
@@ -54,6 +56,7 @@ export async function addManualEntry(input: {
 }
 
 export async function deleteManualEntry(id: string) {
+  assertWritable()
   const { error } = await supabase.from('finance_entries').delete().eq('id', id)
   if (error) throw err(error)
 }
@@ -77,6 +80,7 @@ export async function addDebt(input: {
   dueDate: string | null
   note: string
 }) {
+  assertWritable()
   const { error } = await supabase.from('finance_debts').insert({
     user_id: input.userId,
     direction: input.direction,
@@ -89,6 +93,7 @@ export async function addDebt(input: {
 }
 
 export async function addDebtPayment(debtId: string, amount: number, note: string) {
+  assertWritable()
   // El trigger de la base actualiza `paid` en la deuda al insertar el abono.
   const { error } = await supabase
     .from('finance_debt_payments')
@@ -115,6 +120,7 @@ export async function addLoan(input: {
   dueDate: string | null
   note: string
 }) {
+  assertWritable()
   const { error } = await supabase.from('finance_loans').insert({
     user_id: input.userId,
     direction: input.direction,
@@ -127,6 +133,7 @@ export async function addLoan(input: {
 }
 
 export async function addLoanPayment(loanId: string, amount: number, note: string) {
+  assertWritable()
   // El trigger de la base actualiza `paid` en el préstamo al insertar el abono.
   const { error } = await supabase
     .from('finance_loan_payments')

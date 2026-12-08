@@ -93,7 +93,14 @@ export interface Tx {
   recurring_rule_id: string | null
   transfer_fee: number
   created_at: string
+  /** Borrado suave (papelera, Fase 4): null = vigente. Lo borrado no mueve saldos ni totales. */
+  deleted_at: string | null
+  /** Viaje al que pertenece el movimiento (Fase 4), o null si no es de viaje. */
+  trip_id: string | null
 }
+
+/** true si el movimiento está en la papelera (borrado suave). */
+export const isDeleted = (tx: Tx) => tx.deleted_at !== null
 
 export interface TxSplit {
   id: string
@@ -209,6 +216,7 @@ export const countsForBalance = (status: TxStatus) => status !== 'pendiente'
  * Activo: el saldo es dinero que tienes. Pasivo: el saldo es dinero que debes.
  */
 export function txEffectOnAccount(tx: Tx, account: Account): number {
+  if (tx.deleted_at) return 0
   if (!countsForBalance(tx.status)) return 0
   const liability = isLiability(account.type)
   const amount = Number(tx.amount)
@@ -292,6 +300,7 @@ export function monthTotals(
   let ingresos = 0
   let gastos = 0
   for (const tx of txs) {
+    if (tx.deleted_at) continue
     if (!countsForBalance(tx.status)) continue
     if (!inRange(tx.occurred_at, start, end)) continue
     if (tx.type === 'ingreso') ingresos += Number(tx.amount)
@@ -357,6 +366,7 @@ export function categoryExpense(
   }
   let total = 0
   for (const tx of txs) {
+    if (tx.deleted_at) continue
     if (tx.type !== 'gasto') continue
     if (!countsForBalance(tx.status)) continue
     if (!inRange(tx.occurred_at, from, to)) continue

@@ -23,8 +23,10 @@ import {
 } from '../lib/goals'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 export default function GoalsPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [goals, setGoals] = useState<SavingsGoal[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [txs, setTxs] = useState<Tx[]>([])
@@ -48,8 +50,8 @@ export default function GoalsPage({ userId }: { userId: string }) {
     try {
       const [gs, accs, allTxs] = await Promise.all([
         fetchGoals(userId),
-        fetchAccounts(userId),
-        fetchTransactions(userId),
+        fetchAccounts(),
+        fetchTransactions(),
       ])
       setGoals(gs)
       setAccounts(accs)
@@ -221,13 +223,13 @@ export default function GoalsPage({ userId }: { userId: string }) {
             )}
           </span>
           <span className="row-end">
-            <button type="button" className="link" onClick={() => openEdit(g)}>
+            <button type="button" className="link" disabled={readOnly} onClick={() => openEdit(g)}>
               Editar
             </button>
-            <button type="button" className="link" onClick={() => void toggleActive(g)}>
+            <button type="button" className="link" disabled={readOnly} onClick={() => void toggleActive(g)}>
               {g.is_active ? 'Desactivar' : 'Reactivar'}
             </button>
-            <button type="button" className="link danger" onClick={() => void remove(g)}>
+            <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(g)}>
               Borrar
             </button>
           </span>
@@ -251,7 +253,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
             <>
               Sin cuenta ligada: liga una cuenta de ahorro para ver tu progreso real.
               {' '}
-              <button type="button" className="link" onClick={() => openEdit(g)}>
+              <button type="button" className="link" disabled={readOnly} onClick={() => openEdit(g)}>
                 Ligar cuenta
               </button>
             </>
@@ -261,7 +263,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
           <div style={{ marginTop: 8 }}>
             <Button
               variant="ghost"
-              disabled={!progress.hasAccount}
+              disabled={!progress.hasAccount || readOnly}
               onClick={() => openContribute(g)}
             >
               Aportar
@@ -281,7 +283,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Objetivos de ahorro</h1>
-        <Button onClick={openCreate}>+ Objetivo</Button>
+        <Button onClick={openCreate} disabled={readOnly}>+ Objetivo</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}

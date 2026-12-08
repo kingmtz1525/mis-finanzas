@@ -19,6 +19,7 @@ import {
 } from '../lib/data2'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 import { round2 } from '../lib/money'
 
 const ALL_TYPES: AccountType[] = [
@@ -41,6 +42,7 @@ const fmtDate = (iso: string) => {
 }
 
 export default function AccountsPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [txs, setTxs] = useState<Awaited<ReturnType<typeof fetchTransactions>>>([])
   const [catNames, setCatNames] = useState<Record<string, string>>({})
@@ -62,8 +64,8 @@ export default function AccountsPage({ userId }: { userId: string }) {
     setError(null)
     try {
       const [accs, allTxs, cats, payees] = await Promise.all([
-        fetchAccounts(userId),
-        fetchTransactions(userId),
+        fetchAccounts(),
+        fetchTransactions(),
         fetchCategories(userId),
         fetchPayees(userId),
       ])
@@ -203,7 +205,7 @@ export default function AccountsPage({ userId }: { userId: string }) {
         <ul className="list">
           {list.map((a) => (
             <li key={a.id} className="list-row">
-              <button type="button" className="link" onClick={() => setSelectedId(a.id)}>
+              <button type="button" className="link" disabled={readOnly} onClick={() => setSelectedId(a.id)}>
                 {a.name}
                 <span className="muted small">
                   {' '}
@@ -216,10 +218,10 @@ export default function AccountsPage({ userId }: { userId: string }) {
                 <button type="button" className="link" onClick={() => openEdit(a)}>
                   Editar
                 </button>
-                <button type="button" className="link" onClick={() => void toggleActive(a)}>
+                <button type="button" className="link" disabled={readOnly} onClick={() => void toggleActive(a)}>
                   {a.is_active ? 'Desactivar' : 'Reactivar'}
                 </button>
-                <button type="button" className="link danger" onClick={() => void remove(a)}>
+                <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(a)}>
                   Borrar
                 </button>
               </span>
@@ -234,7 +236,7 @@ export default function AccountsPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Cuentas</h1>
-        <Button onClick={openCreate}>+ Cuenta</Button>
+        <Button onClick={openCreate} disabled={readOnly}>+ Cuenta</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}

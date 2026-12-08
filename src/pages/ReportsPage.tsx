@@ -152,15 +152,15 @@ export default function ReportsPage({ userId }: { userId: string }) {
       try {
         const [accounts, txs, splits, categories, budgets, cards, tags, payees, txTags] =
           await Promise.all([
-            fetchAccounts(userId),
-            fetchTransactions(userId),
-            fetchAllSplits(userId),
+            fetchAccounts(),
+            fetchTransactions(),
+            fetchAllSplits(),
             fetchCategories(userId),
-            fetchBudgets(userId),
+            fetchBudgets(),
             fetchCreditCards(userId),
             fetchTags(userId),
             fetchPayees(userId),
-            fetchAllTransactionTags(userId),
+            fetchAllTransactionTags(),
           ])
         if (!alive) return
         setData({ accounts, txs, splits, categories, budgets, cards, tags, payees, txTags })

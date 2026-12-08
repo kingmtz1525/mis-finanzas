@@ -3,10 +3,12 @@ import type { ExchangeRate } from '../lib/finance2'
 import { fetchExchangeRates, upsertExchangeRate } from '../lib/data2'
 import { currentRate, currenciesWithRates, latestRateDate } from '../lib/fx'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const KNOWN_CURRENCIES = ['USD', 'EUR', 'CAD', 'GBP']
 
 export default function ExchangeRatesPage() {
+  const readOnly = useReadOnly()
   const [rates, setRates] = useState<ExchangeRate[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -106,7 +108,7 @@ export default function ExchangeRatesPage() {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Tipos de cambio</h1>
-        <Button onClick={() => openForm()}>+ Tipo de cambio</Button>
+        <Button onClick={() => openForm()} disabled={readOnly}>+ Tipo de cambio</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
@@ -140,7 +142,7 @@ export default function ExchangeRatesPage() {
                       </span>
                     </span>
                     <span className="row-end">
-                      <button type="button" className="link" onClick={() => openForm(code)}>
+                      <button type="button" className="link" disabled={readOnly} onClick={() => openForm(code)}>
                         Capturar
                       </button>
                     </span>

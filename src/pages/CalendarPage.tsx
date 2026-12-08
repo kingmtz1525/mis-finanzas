@@ -33,8 +33,8 @@ export default function CalendarPage({ userId }: { userId: string }) {
   async function loadAll() {
     const [accounts, txs, cards, debtsPay, debtsGet, loansOut, loansIn, rules] =
       await Promise.all([
-        fetchAccounts(userId),
-        fetchTransactions(userId),
+        fetchAccounts(),
+        fetchTransactions(),
         fetchCreditCards(userId),
         fetchDebts(userId, 'por_pagar'),
         fetchDebts(userId, 'por_cobrar'),

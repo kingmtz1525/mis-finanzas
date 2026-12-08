@@ -3,6 +3,7 @@ import { isSettled, pending, type Loan, type LoanDirection } from '../lib/financ
 import { addLoan, addLoanPayment, fetchLoans } from '../lib/data'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 export default function LoansPage({
   userId,
@@ -11,6 +12,7 @@ export default function LoansPage({
   userId: string
   direction: LoanDirection
 }) {
+  const readOnly = useReadOnly()
   const title = direction === 'otorgado' ? 'Préstamos otorgados' : 'Préstamos obtenidos'
   const [loans, setLoans] = useState<Loan[]>([])
   const [loading, setLoading] = useState(true)
@@ -114,7 +116,7 @@ export default function LoansPage({
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">{title}</h1>
-        <Button onClick={() => setShowForm(true)}>+ Registrar</Button>
+        <Button onClick={() => setShowForm(true)} disabled={readOnly}>+ Registrar</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
@@ -147,7 +149,7 @@ export default function LoansPage({
                       </span>
                     </div>
                     {!settled && (
-                      <Button variant="ghost" onClick={() => setPaying(l)}>
+                      <Button variant="ghost" disabled={readOnly} onClick={() => setPaying(l)}>
                         Abonar
                       </Button>
                     )}

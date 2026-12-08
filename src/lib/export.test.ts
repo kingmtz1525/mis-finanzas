@@ -57,6 +57,8 @@ describe('transactionRows', () => {
         recurring_rule_id: null,
         transfer_fee: 0,
         created_at: '',
+        deleted_at: null,
+        trip_id: null,
       },
     ]
     const rows = transactionRows(txs, {

@@ -53,6 +53,40 @@ se registran a mano.
   sección Recordatorios en el tablero (vencimientos de tarjetas, recurrentes
   próximos, presupuestos cerca del límite, deudas y préstamos próximos).
 
+## Estado (Fase 3, 2026-12-07)
+
+- PIN de 4 dígitos (hash SHA-256 con sal, nunca en texto claro) con bloqueo
+  por inactividad (minutos configurables) y página de Seguridad y PIN.
+- Objetivos de ahorro con progreso real (cuenta ligada, meta, fecha objetivo
+  y aportes como transferencias a la cuenta del objetivo).
+- Asistente financiero con datos reales: suscripciones detectadas, patrones
+  de gasto, anomalías, capacidad de ahorro y proyección.
+- Calendario financiero con los movimientos y vencimientos del mes.
+- Comisión en transferencias recurrentes (columna `transfer_fee`).
+
+## Estado (Fase 4, 2026-12-07 — código listo, migración 0005 pendiente de aplicar)
+
+- Papelera de movimientos: borrar mueve a la papelera (borrado suave con
+  `deleted_at`); lo borrado no aparece en listas, totales, informes ni
+  presupuestos y no mueve saldos ni patrimonio. Página Papelera con restaurar,
+  eliminar definitivo y vaciar papelera.
+- Modo solo lectura: interruptor global en Seguridad y PIN (protegido por el
+  PIN si hay uno) que bloquea toda creación/edición/eliminación; aviso
+  persistente mientras está activo; todo sigue consultable.
+- Viajes: viajes con nombre, fechas, moneda y presupuesto; movimientos
+  asignables a un viaje; tablero del viaje con gastado vs presupuesto en su
+  moneda y convertido a MXN, y lista de sus movimientos.
+- Tablero personalizable: mostrar/ocultar y reordenar las tarjetas del
+  tablero principal, guardado por usuario. Nota: la app es PWA y en web no
+  existen widgets de pantalla de inicio; esto cubre lo viable en web.
+- Hogar (panel familiar): hogares con miembros por invitación (correo del
+  miembro, que debe tener cuenta en la app) y roles ver/editar; se comparten
+  cuentas, movimientos y presupuestos entre miembros activos, con RLS que lo
+  hace cumplir (rol «ver» no escribe; un no-miembro no ve nada). El PIN y
+  los ajustes de seguridad nunca se comparten. Fuera del hogar en esta fase:
+  categorías, etiquetas, beneficiarios, recurrentes, tarjetas, objetivos,
+  viajes e importaciones (cada quien ve solo los suyos).
+
 ## Base de datos
 
 La migración `supabase/migrations/0001_finance_tables.sql` crea las 5
@@ -83,9 +117,25 @@ fecha objetivo y cuenta ligada opcional) y `finance_user_settings`
 (ajustes de seguridad: hash SHA-256 con sal del PIN — nunca en texto
 claro — y minutos de bloqueo por inactividad), y agrega la columna
 `transfer_fee` a `finance_recurring_rules` (comisión de transferencias
-recurrentes). Todo con RLS de un solo usuario. **Pendiente de aplicar**
-(ver `supabase/MIGRACIONES.md`): sin ella, los objetivos y el PIN dan
-error de tabla inexistente; la app sigue funcionando sin ellos.
+recurrentes). Todo con RLS de un solo usuario. **Aplicada 2026-12-07**
+(verificada por REST: 42501 = existen con RLS).
+
+La migración `supabase/migrations/0005_trash_trips_household.sql` crea
+`finance_trips` (viajes: nombre, fechas, moneda, presupuesto, nota,
+activo; RLS de un solo usuario), `finance_households` (hogares) y
+`finance_household_members` (miembros por invitación: correo, rol
+ver/editar, estado pendiente/activo; la invitación se reclama con la
+función `finance_claim_household_invite`), agrega `deleted_at` (papelera)
+y `trip_id` (viaje) a `finance_transactions`, y `read_only` y
+`dashboard_layout` a `finance_user_settings`. Además cambia las políticas
+RLS de `finance_accounts`, `finance_transactions` y `finance_budgets`
+(lectura para el dueño o miembro activo del hogar; escritura solo para
+el dueño o miembro con rol editar) y de `finance_transaction_splits` y
+`finance_transaction_tags` (siguen a su movimiento). **Pendiente de
+aplicar** (ver `supabase/MIGRACIONES.md`): sin ella, Papelera, Viajes,
+Hogar, modo solo lectura y tablero personalizable dan error de tabla o
+columna inexistente; el resto de la app sigue funcionando. Sin datos de
+ejemplo: solo estructura.
 
 ## Desarrollo
 

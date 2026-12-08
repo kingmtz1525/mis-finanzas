@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { buildSummary, monthLabel, pending, type Debt, type Loan, type Summary } from '../lib/finance'
 import {
@@ -20,6 +20,10 @@ import {
   type TxSplit,
 } from '../lib/finance2'
 import { buildReminders } from '../lib/reminders'
+import { getSettings } from '../lib/pin'
+import { DEFAULT_LAYOUT, normalizeLayout } from '../lib/dashboardLayout'
+import DashboardCustomizer from '../ui/DashboardCustomizer'
+import { Button } from '../ui/ui'
 import { fetchDebts, fetchLoans, fetchManualEntries, fetchPosTotals } from '../lib/data'
 import {
   fetchAccounts,
@@ -98,6 +102,24 @@ export default function Home({ userId }: { userId: string }) {
     debts: [],
     loans: [],
   })
+  // Tablero personalizable (Fase 4): tarjetas visibles en el orden guardado
+  // por el usuario en finance_user_settings.dashboard_layout.
+  const [layout, setLayout] = useState<string[]>(DEFAULT_LAYOUT)
+  const [customizing, setCustomizing] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    getSettings(userId)
+      .then((s) => {
+        if (alive) setLayout(normalizeLayout(s?.dashboard_layout ?? null))
+      })
+      .catch(() => {
+        /* sin ajustes: tablero por defecto */
+      })
+    return () => {
+      alive = false
+    }
+  }, [userId])
 
   useEffect(() => {
     let alive = true
@@ -138,11 +160,11 @@ export default function Home({ userId }: { userId: string }) {
       try {
         const [accounts, txs, splits, categories, budgets, cards, installments, rules] =
           await Promise.all([
-            fetchAccounts(userId),
-            fetchTransactions(userId),
-            fetchAllSplits(userId),
+            fetchAccounts(),
+            fetchTransactions(),
+            fetchAllSplits(),
             fetchCategories(userId),
-            fetchBudgets(userId),
+            fetchBudgets(),
             fetchCreditCards(userId),
             fetchInstallments(userId),
             fetchRecurringRules(userId),
@@ -252,9 +274,232 @@ export default function Home({ userId }: { userId: string }) {
     return b.group_name ? `Grupo ${b.group_name}` : 'Presupuesto'
   }
 
+  // Tarjetas del tablero por id (Fase 4). `saldo`…`tarjetas` necesitan los datos
+  // de la Fase 1/2; `tarjetas` solo aparece si hay tarjetas; `deudas` y
+  // `negocio` solo cuando hay resumen del negocio (v0).
+  const cards: Record<string, ReactNode> = {
+    saldo: data ? (
+      <div className="card hero-card">
+        <span className="muted">Saldo total de cuentas</span>
+        <strong className="hero-amount">{money(cash)}</strong>
+        <span className="muted">
+          Patrimonio neto {money(worth?.neto ?? 0)} · Activos {money(worth?.activos ?? 0)} ·
+          Pasivos {money(worth?.pasivos ?? 0)}
+        </span>
+      </div>
+    ) : null,
+    mes: data ? (
+      <div className="grid-2">
+        <div className="card stat-card">
+          <span className="muted">Ingresos del mes</span>
+          <strong>{money(month?.ingresos ?? 0)}</strong>
+        </div>
+        <div className="card stat-card">
+          <span className="muted">Gastos del mes</span>
+          <strong>{money(month?.gastos ?? 0)}</strong>
+          <span className="muted small">Balance {money(month?.balance ?? 0)}</span>
+        </div>
+      </div>
+    ) : null,
+    accesos: data ? (
+      <div className="quick-grid">
+        <Link className="quick-btn" to="/movimientos">
+          + Registrar movimiento
+          <small>Gasto, ingreso o transferencia</small>
+        </Link>
+        <Link className="quick-btn" to="/cuentas">
+          Cuentas
+          <small>{data.accounts.filter((a) => a.is_active).length} activas</small>
+        </Link>
+        <Link className="quick-btn" to="/presupuestos">
+          Presupuestos
+          <small>{data.budgets.filter((b) => b.is_active).length} activos</small>
+        </Link>
+        <Link className="quick-btn" to="/tarjetas">
+          Tarjetas
+          <small>{data.cards.length} registradas</small>
+        </Link>
+      </div>
+    ) : null,
+    grafica: data ? (
+      <div className="card">
+        <h2>Ingresos y gastos · últimos 6 meses</h2>
+        <p className="muted small">
+          <span style={{ color: 'var(--ok)' }}>■</span> Ingresos{' '}
+          <span style={{ color: 'var(--err)' }}>■</span> Gastos · las transferencias no
+          cuentan
+        </p>
+        <CashChart series={series} />
+      </div>
+    ) : null,
+    comparacion: data ? (
+      <div className="card">
+        <h2>Comparación con meses anteriores</h2>
+        {series.length === 0 ? (
+          <p className="muted">Sin datos todavía.</p>
+        ) : (
+          <ul className="list">
+            {[...series].reverse().map((s) => (
+              <li key={s.label} className="list-row">
+                <span>{s.label}</span>
+                <span className="row-end">
+                  <span className="muted small">+{money(s.ingresos)}</span>
+                  <span className="muted small">−{money(s.gastos)}</span>
+                  <strong>{money(s.ingresos - s.gastos)}</strong>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : null,
+    presupuestos: data ? (
+      <div className="card">
+        <h2>Presupuestos</h2>
+        {budgetRows.length === 0 ? (
+          <p className="muted">
+            Aún no hay presupuestos. <Link to="/presupuestos">Crea el primero</Link>.
+          </p>
+        ) : (
+          <div className="stack">
+            {budgetRows.map(({ budget, spent }) => (
+              <div key={budget.id}>
+                <div className="kv">
+                  <span>
+                    {budgetName(budget)} · {money(spent.spent)} de {money(budget.limit_amount)}
+                  </span>
+                  <strong>{spent.percent}%</strong>
+                </div>
+                <div className="bar-track">
+                  <div
+                    className={`bar-fill ${spent.percent >= 100 ? 'bar-fill-bad' : spent.percent >= 80 ? 'bar-fill-warn' : ''}`}
+                    style={{ width: `${Math.min(100, spent.percent)}%` }}
+                  />
+                </div>
+                {spent.alert && <p className="bad small">¡Alerta! Ya pasaste el umbral.</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : null,
+    proximos: data ? (
+      <div className="card">
+        <h2>Próximos pagos · 30 días</h2>
+        {upcoming.length === 0 ? (
+          <p className="muted">Nada por vencer en los próximos 30 días.</p>
+        ) : (
+          <ul className="list">
+            {upcoming.map((u) => (
+              <li key={`${u.label}-${u.due.toISOString()}`} className="list-row">
+                <span>
+                  {u.label}
+                  <span className="muted small">
+                    {' '}
+                    · vence {u.due.toLocaleDateString('es-MX')}
+                  </span>
+                </span>
+                <strong>{money(u.amount)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : null,
+    recordatorios: data ? (
+      <div className="card">
+        <h2>Recordatorios · próximos 7 días</h2>
+        {reminders.length === 0 ? (
+          <p className="muted">Sin vencimientos ni avisos próximos.</p>
+        ) : (
+          <ul className="list">
+            {reminders.map((r) => (
+              <li
+                key={`${r.kind}-${r.label}-${r.due.toISOString()}`}
+                className="list-row"
+              >
+                <span>
+                  {r.label}
+                  <span className="muted small">
+                    {' '}
+                    · vence {r.due.toLocaleDateString('es-MX')}
+                  </span>
+                  {r.severity === 'alta' && (
+                    <span className="bad small"> ¡Urgente!</span>
+                  )}
+                </span>
+                {r.amount !== undefined && <strong>{money(r.amount)}</strong>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : null,
+    tarjetas:
+      data && cardRows.length > 0 ? (
+        <div className="card">
+          <h2>Tarjetas de crédito</h2>
+          <div className="stack">
+            {cardRows.map(({ card, usage }) => (
+              <div key={card.id}>
+                <div className="kv">
+                  <span>
+                    {card.account.name} · usado {money(usage.used)}
+                  </span>
+                  <strong>Disponible {money(usage.available)}</strong>
+                </div>
+                <div className="bar-track">
+                  <div
+                    className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-bad' : usage.percent >= 70 ? 'bar-fill-warn' : ''}`}
+                    style={{ width: `${Math.min(100, usage.percent)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null,
+    deudas: summary ? (
+      <div className="grid-2">
+        <div className="card stat-card">
+          <span className="muted">Te deben</span>
+          <strong>{money(summary.teDeben)}</strong>
+          <span className="muted small">Deudas por cobrar y préstamos otorgados</span>
+        </div>
+        <div className="card stat-card">
+          <span className="muted">Debes</span>
+          <strong>{money(summary.debes)}</strong>
+          <span className="muted small">Deudas por pagar y préstamos obtenidos</span>
+        </div>
+      </div>
+    ) : null,
+    negocio: summary ? (
+      <div className="card">
+        <h2>Negocio · {monthLabel()}</h2>
+        <div className="kv">
+          <span>Ingresos del mes</span>
+          <strong>{money(summary.negocioMesIngresos)}</strong>
+        </div>
+        <div className="kv">
+          <span>Egresos del mes</span>
+          <strong>{money(summary.negocioMesEgresos)}</strong>
+        </div>
+        <p className="muted small">
+          Las ventas y compras del POS entran en automático; lo que registres a mano como
+          negocio se suma aquí también.
+        </p>
+      </div>
+    ) : null,
+  }
+
   return (
     <div className="page">
-      <h1 className="page-title">Resumen</h1>
+      <div className="page-head">
+        <h1 className="page-title">Resumen</h1>
+        <Button variant="ghost" onClick={() => setCustomizing(true)}>
+          Personalizar tablero
+        </Button>
+      </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
 
@@ -268,212 +513,27 @@ export default function Home({ userId }: { userId: string }) {
         </div>
       )}
 
-      {data && (
+      {(data || summary) && (
         <div className="stack">
-          <div className="card hero-card">
-            <span className="muted">Saldo total de cuentas</span>
-            <strong className="hero-amount">{money(cash)}</strong>
-            <span className="muted">
-              Patrimonio neto {money(worth?.neto ?? 0)} · Activos {money(worth?.activos ?? 0)} ·
-              Pasivos {money(worth?.pasivos ?? 0)}
-            </span>
-          </div>
-          <div className="grid-2">
-            <div className="card stat-card">
-              <span className="muted">Ingresos del mes</span>
-              <strong>{money(month?.ingresos ?? 0)}</strong>
-            </div>
-            <div className="card stat-card">
-              <span className="muted">Gastos del mes</span>
-              <strong>{money(month?.gastos ?? 0)}</strong>
-              <span className="muted small">Balance {money(month?.balance ?? 0)}</span>
-            </div>
-          </div>
-
-          <div className="quick-grid">
-            <Link className="quick-btn" to="/movimientos">
-              + Registrar movimiento
-              <small>Gasto, ingreso o transferencia</small>
-            </Link>
-            <Link className="quick-btn" to="/cuentas">
-              Cuentas
-              <small>{data.accounts.filter((a) => a.is_active).length} activas</small>
-            </Link>
-            <Link className="quick-btn" to="/presupuestos">
-              Presupuestos
-              <small>{data.budgets.filter((b) => b.is_active).length} activos</small>
-            </Link>
-            <Link className="quick-btn" to="/tarjetas">
-              Tarjetas
-              <small>{data.cards.length} registradas</small>
-            </Link>
-          </div>
-
-          <div className="card">
-            <h2>Ingresos y gastos · últimos 6 meses</h2>
-            <p className="muted small">
-              <span style={{ color: 'var(--ok)' }}>■</span> Ingresos{' '}
-              <span style={{ color: 'var(--err)' }}>■</span> Gastos · las transferencias no
-              cuentan
-            </p>
-            <CashChart series={series} />
-          </div>
-
-          <div className="card">
-            <h2>Comparación con meses anteriores</h2>
-            {series.length === 0 ? (
-              <p className="muted">Sin datos todavía.</p>
-            ) : (
-              <ul className="list">
-                {[...series].reverse().map((s) => (
-                  <li key={s.label} className="list-row">
-                    <span>{s.label}</span>
-                    <span className="row-end">
-                      <span className="muted small">+{money(s.ingresos)}</span>
-                      <span className="muted small">−{money(s.gastos)}</span>
-                      <strong>{money(s.ingresos - s.gastos)}</strong>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="card">
-            <h2>Presupuestos</h2>
-            {budgetRows.length === 0 ? (
-              <p className="muted">
-                Aún no hay presupuestos. <Link to="/presupuestos">Crea el primero</Link>.
-              </p>
-            ) : (
-              <div className="stack">
-                {budgetRows.map(({ budget, spent }) => (
-                  <div key={budget.id}>
-                    <div className="kv">
-                      <span>
-                        {budgetName(budget)} · {money(spent.spent)} de {money(budget.limit_amount)}
-                      </span>
-                      <strong>{spent.percent}%</strong>
-                    </div>
-                    <div className="bar-track">
-                      <div
-                        className={`bar-fill ${spent.percent >= 100 ? 'bar-fill-bad' : spent.percent >= 80 ? 'bar-fill-warn' : ''}`}
-                        style={{ width: `${Math.min(100, spent.percent)}%` }}
-                      />
-                    </div>
-                    {spent.alert && <p className="bad small">¡Alerta! Ya pasaste el umbral.</p>}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card">
-            <h2>Próximos pagos · 30 días</h2>
-            {upcoming.length === 0 ? (
-              <p className="muted">Nada por vencer en los próximos 30 días.</p>
-            ) : (
-              <ul className="list">
-                {upcoming.map((u) => (
-                  <li key={`${u.label}-${u.due.toISOString()}`} className="list-row">
-                    <span>
-                      {u.label}
-                      <span className="muted small">
-                        {' '}
-                        · vence {u.due.toLocaleDateString('es-MX')}
-                      </span>
-                    </span>
-                    <strong>{money(u.amount)}</strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="card">
-            <h2>Recordatorios · próximos 7 días</h2>
-            {reminders.length === 0 ? (
-              <p className="muted">Sin vencimientos ni avisos próximos.</p>
-            ) : (
-              <ul className="list">
-                {reminders.map((r) => (
-                  <li
-                    key={`${r.kind}-${r.label}-${r.due.toISOString()}`}
-                    className="list-row"
-                  >
-                    <span>
-                      {r.label}
-                      <span className="muted small">
-                        {' '}
-                        · vence {r.due.toLocaleDateString('es-MX')}
-                      </span>
-                      {r.severity === 'alta' && (
-                        <span className="bad small"> ¡Urgente!</span>
-                      )}
-                    </span>
-                    {r.amount !== undefined && <strong>{money(r.amount)}</strong>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {cardRows.length > 0 && (
-            <div className="card">
-              <h2>Tarjetas de crédito</h2>
-              <div className="stack">
-                {cardRows.map(({ card, usage }) => (
-                  <div key={card.id}>
-                    <div className="kv">
-                      <span>
-                        {card.account.name} · usado {money(usage.used)}
-                      </span>
-                      <strong>Disponible {money(usage.available)}</strong>
-                    </div>
-                    <div className="bar-track">
-                      <div
-                        className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-bad' : usage.percent >= 70 ? 'bar-fill-warn' : ''}`}
-                        style={{ width: `${Math.min(100, usage.percent)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {layout.map((id) =>
+            cards[id] ? <Fragment key={id}>{cards[id]}</Fragment> : null,
           )}
         </div>
       )}
 
-      {summary && (
-        <div className="stack">
-          <div className="grid-2">
-            <div className="card stat-card">
-              <span className="muted">Te deben</span>
-              <strong>{money(summary.teDeben)}</strong>
-              <span className="muted small">Deudas por cobrar y préstamos otorgados</span>
-            </div>
-            <div className="card stat-card">
-              <span className="muted">Debes</span>
-              <strong>{money(summary.debes)}</strong>
-              <span className="muted small">Deudas por pagar y préstamos obtenidos</span>
-            </div>
-          </div>
-          <div className="card">
-            <h2>Negocio · {monthLabel()}</h2>
-            <div className="kv">
-              <span>Ingresos del mes</span>
-              <strong>{money(summary.negocioMesIngresos)}</strong>
-            </div>
-            <div className="kv">
-              <span>Egresos del mes</span>
-              <strong>{money(summary.negocioMesEgresos)}</strong>
-            </div>
-            <p className="muted small">
-              Las ventas y compras del POS entran en automático; lo que registres a mano como
-              negocio se suma aquí también.
-            </p>
-          </div>
-        </div>
+      {customizing && (
+        <DashboardCustomizer
+          userId={userId}
+          layout={layout}
+          onClose={() => {
+            setCustomizing(false)
+            void getSettings(userId)
+              .then((s) => setLayout(normalizeLayout(s?.dashboard_layout ?? null)))
+              .catch(() => {
+                /* se queda el tablero anterior */
+              })
+          }}
+        />
       )}
     </div>
   )

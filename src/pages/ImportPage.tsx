@@ -24,6 +24,7 @@ import { createImportBatch, fetchImportBatches, type ImportBatch } from '../lib/
 import type { Account, Category, Payee, Tx } from '../lib/finance2'
 import { money } from '../lib/money'
 import { Button, Field } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const norm = (s: string) =>
   s
@@ -68,6 +69,7 @@ interface ImportSummary {
 }
 
 export default function ImportPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [payees, setPayees] = useState<Payee[]>([])
@@ -107,10 +109,10 @@ export default function ImportPage({ userId }: { userId: string }) {
     setError(null)
     try {
       const [accs, cats, pays, txs] = await Promise.all([
-        fetchAccounts(userId),
+        fetchAccounts(),
         fetchCategories(userId),
         fetchPayees(userId),
-        fetchTransactions(userId),
+        fetchTransactions(),
       ])
       setAccounts(accs)
       setCategories(cats)
@@ -265,7 +267,7 @@ export default function ImportPage({ userId }: { userId: string }) {
       }
       setCategories(cats)
       setPayees(await fetchPayees(userId))
-      setExisting(await fetchTransactions(userId))
+      setExisting(await fetchTransactions())
       let batchSaved = true
       try {
         await createImportBatch(userId, {
@@ -487,7 +489,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                     </ul>
                   </div>
                 )}
-                <Button onClick={() => void doImport()} disabled={toImport.length === 0} busy={importing}>
+                <Button onClick={() => void doImport()} disabled={toImport.length === 0 || readOnly} busy={importing}>
                   Importar {toImport.length} movimiento{toImport.length === 1 ? '' : 's'}
                 </Button>
                 <Button variant="ghost" onClick={clearFile}>

@@ -8,10 +8,12 @@ import {
 } from '../lib/data'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const SCOPE_LABEL: Record<Scope, string> = { personal: 'Personal', negocio: 'Negocio' }
 
 export default function EntriesPage({ userId, kind }: { userId: string; kind: EntryKind }) {
+  const readOnly = useReadOnly()
   const title = kind === 'ingreso' ? 'Ingresos' : 'Egresos'
   const [entries, setEntries] = useState<ManualEntry[]>([])
   const [posRows, setPosRows] = useState<{ id: string; label: string; total: number; date: string }[]>([])
@@ -104,7 +106,7 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">{title}</h1>
-        <Button onClick={() => setShowForm(true)}>+ Registrar</Button>
+        <Button onClick={() => setShowForm(true)} disabled={readOnly}>+ Registrar</Button>
       </div>
       <div className="chips">
         {(['todo', 'personal', 'negocio'] as const).map((s) => (
@@ -158,7 +160,7 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
                     </span>
                     <span className="row-end">
                       <strong>{money(Number(e.amount))}</strong>
-                      <button type="button" className="link danger" onClick={() => void remove(e.id)}>
+                      <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(e.id)}>
                         Borrar
                       </button>
                     </span>

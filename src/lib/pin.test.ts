@@ -26,7 +26,12 @@ function memoryStore(): SettingsStore {
     },
     async upsert(
       userId: string,
-      patch: Partial<Pick<UserSettings, 'pin_hash' | 'pin_salt' | 'lock_timeout_minutes'>>,
+      patch: Partial<
+        Pick<
+          UserSettings,
+          'pin_hash' | 'pin_salt' | 'lock_timeout_minutes' | 'read_only' | 'dashboard_layout'
+        >
+      >,
     ): Promise<void> {
       const prev = rows.get(userId)
       rows.set(userId, {
@@ -34,6 +39,8 @@ function memoryStore(): SettingsStore {
         pin_hash: prev?.pin_hash ?? null,
         pin_salt: prev?.pin_salt ?? null,
         lock_timeout_minutes: prev?.lock_timeout_minutes ?? 5,
+        read_only: prev?.read_only ?? false,
+        dashboard_layout: prev?.dashboard_layout ?? null,
         ...patch,
       })
     },

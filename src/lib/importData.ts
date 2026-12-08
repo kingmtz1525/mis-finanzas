@@ -2,6 +2,7 @@
 // finance_import_batches (migración 0003). Sigue el patrón de data2.ts:
 // supabase.from(...).select/insert y throw err(error).
 import { supabase } from './supabase'
+import { assertWritable } from './readOnly'
 
 function err(e: unknown): Error {
   return e instanceof Error ? e : new Error('Error de conexión')
@@ -28,6 +29,7 @@ export async function createImportBatch(
     errorsCount: number
   },
 ): Promise<ImportBatch> {
+  assertWritable()
   const { data, error } = await supabase
     .from('finance_import_batches')
     .insert({

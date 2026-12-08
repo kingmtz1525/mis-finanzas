@@ -16,6 +16,7 @@ import {
 } from '../lib/data2'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const PERIOD_LABEL: Record<BudgetPeriod, string> = {
   diario: 'Diario',
@@ -35,6 +36,7 @@ function barColor(percent: number): string {
 }
 
 export default function BudgetsPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [txs, setTxs] = useState<Awaited<ReturnType<typeof fetchTransactions>>>([])
   const [splits, setSplits] = useState<Awaited<ReturnType<typeof fetchAllSplits>>>([])
@@ -59,9 +61,9 @@ export default function BudgetsPage({ userId }: { userId: string }) {
     setError(null)
     try {
       const [bs, allTxs, allSplits, cats] = await Promise.all([
-        fetchBudgets(userId),
-        fetchTransactions(userId),
-        fetchAllSplits(userId),
+        fetchBudgets(),
+        fetchTransactions(),
+        fetchAllSplits(),
         fetchCategories(userId),
       ])
       setBudgets(bs)
@@ -193,7 +195,7 @@ export default function BudgetsPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Presupuestos</h1>
-        <Button onClick={openCreate}>+ Presupuesto</Button>
+        <Button onClick={openCreate} disabled={readOnly}>+ Presupuesto</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
@@ -222,10 +224,10 @@ export default function BudgetsPage({ userId }: { userId: string }) {
                       )}
                     </span>
                     <span className="row-end">
-                      <button type="button" className="link" onClick={() => openEdit(b)}>
+                      <button type="button" className="link" disabled={readOnly} onClick={() => openEdit(b)}>
                         Editar
                       </button>
-                      <button type="button" className="link danger" onClick={() => void remove(b)}>
+                      <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(b)}>
                         Borrar
                       </button>
                     </span>

@@ -16,6 +16,7 @@
 //   Por eso el saldo de la cuenta —y el progreso— sube solo cuando el
 //   dinero realmente se mueve; aquí no hay cifras sueltas de progreso.
 import { supabase } from './supabase'
+import { assertWritable } from './readOnly'
 import { round2 } from './money'
 import { accountBalance, type Account, type Tx } from './finance2'
 
@@ -124,6 +125,7 @@ export async function fetchGoals(userId: string): Promise<SavingsGoal[]> {
 }
 
 export async function createGoal(input: GoalInput & { userId: string }): Promise<SavingsGoal> {
+  assertWritable()
   const validation = validateGoalInput(input)
   if (validation) throw new Error(validation)
   const { data, error } = await supabase
@@ -142,6 +144,7 @@ export async function createGoal(input: GoalInput & { userId: string }): Promise
 }
 
 export async function updateGoal(id: string, patch: Partial<GoalInput>): Promise<void> {
+  assertWritable()
   if (patch.name !== undefined || patch.targetAmount !== undefined) {
     // Validar con los valores nuevos; los que no cambian se toman como válidos.
     const validation = validateGoalInput({
@@ -162,6 +165,7 @@ export async function updateGoal(id: string, patch: Partial<GoalInput>): Promise
 
 /** Desactiva un objetivo (deja de mostrarse como activo, no se borra). */
 export async function deactivateGoal(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase
     .from('finance_savings_goals')
     .update({ is_active: false })
@@ -171,6 +175,7 @@ export async function deactivateGoal(id: string): Promise<void> {
 
 /** Reactiva un objetivo desactivado. */
 export async function reactivateGoal(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase
     .from('finance_savings_goals')
     .update({ is_active: true })
@@ -181,6 +186,7 @@ export async function reactivateGoal(id: string): Promise<void> {
 /** Borra un objetivo para siempre. Los movimientos (aportes) que ya se
  *  registraron como transferencias no se tocan: siguen en Movimientos. */
 export async function deleteGoal(id: string): Promise<void> {
+  assertWritable()
   const { error } = await supabase.from('finance_savings_goals').delete().eq('id', id)
   if (error) throw err(error)
 }

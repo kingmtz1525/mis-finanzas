@@ -23,6 +23,15 @@ export interface UserSettings {
   pin_hash: string | null
   pin_salt: string | null
   lock_timeout_minutes: number
+  /** Modo solo lectura (Fase 4): bloquea crear/editar/eliminar en la app. */
+  read_only: boolean
+  /** Tablero personalizable (Fase 4): tarjetas visibles y su orden; null = predeterminado. */
+  dashboard_layout: DashboardLayout | null
+}
+
+/** Tarjetas del tablero visibles, en orden. Los ids los define el tablero. */
+export interface DashboardLayout {
+  visible: string[]
 }
 
 /** Acceso a datos mínimo que necesita la lógica del PIN. */
@@ -30,7 +39,12 @@ export interface SettingsStore {
   get(userId: string): Promise<UserSettings | null>
   upsert(
     userId: string,
-    patch: Partial<Pick<UserSettings, 'pin_hash' | 'pin_salt' | 'lock_timeout_minutes'>>,
+    patch: Partial<
+      Pick<
+        UserSettings,
+        'pin_hash' | 'pin_salt' | 'lock_timeout_minutes' | 'read_only' | 'dashboard_layout'
+      >
+    >,
   ): Promise<void>
 }
 
@@ -40,7 +54,7 @@ export const supabaseSettingsStore: SettingsStore = {
   async get(userId: string): Promise<UserSettings | null> {
     const { data, error } = await supabase
       .from('finance_user_settings')
-      .select('user_id, pin_hash, pin_salt, lock_timeout_minutes')
+      .select('user_id, pin_hash, pin_salt, lock_timeout_minutes, read_only, dashboard_layout')
       .eq('user_id', userId)
       .maybeSingle()
     if (error) throw err(error)
@@ -49,7 +63,12 @@ export const supabaseSettingsStore: SettingsStore = {
 
   async upsert(
     userId: string,
-    patch: Partial<Pick<UserSettings, 'pin_hash' | 'pin_salt' | 'lock_timeout_minutes'>>,
+    patch: Partial<
+      Pick<
+        UserSettings,
+        'pin_hash' | 'pin_salt' | 'lock_timeout_minutes' | 'read_only' | 'dashboard_layout'
+      >
+    >,
   ): Promise<void> {
     const { error } = await supabase
       .from('finance_user_settings')
@@ -177,4 +196,25 @@ export async function setLockTimeout(
     throw new Error('El tiempo de bloqueo debe estar entre 0 y 120 minutos.')
   }
   await store.upsert(userId, { lock_timeout_minutes: minutes })
+}
+
+/** Activa o desactiva el modo solo lectura (Fase 4). */
+export async function setReadOnly(
+  userId: string,
+  value: boolean,
+  store: SettingsStore = supabaseSettingsStore,
+): Promise<void> {
+  await store.upsert(userId, { read_only: value })
+}
+
+/** Guarda el tablero personalizable (Fase 4): tarjetas visibles en orden. */
+export async function setDashboardLayout(
+  userId: string,
+  layout: DashboardLayout,
+  store: SettingsStore = supabaseSettingsStore,
+): Promise<void> {
+  if (!Array.isArray(layout.visible) || layout.visible.some((v) => typeof v !== 'string')) {
+    throw new Error('El tablero debe ser una lista de tarjetas.')
+  }
+  await store.upsert(userId, { dashboard_layout: layout })
 }

@@ -19,6 +19,7 @@ import {
 import { generateDueTransactions, upcomingOccurrences } from '../lib/recurring'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const FREQUENCY_LABEL: Record<RecurringFrequency, string> = {
   diario: 'Diario',
@@ -42,6 +43,7 @@ function freqText(r: RecurringRule): string {
 }
 
 export default function RecurringPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [rules, setRules] = useState<RecurringRule[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -73,7 +75,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
     try {
       const [rs, accs, cats] = await Promise.all([
         fetchRecurringRules(userId),
-        fetchAccounts(userId),
+        fetchAccounts(),
         fetchCategories(userId),
       ])
       setRules(rs)
@@ -270,7 +272,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Recurrentes</h1>
-        <Button onClick={openCreate}>+ Regla</Button>
+        <Button onClick={openCreate} disabled={readOnly}>+ Regla</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
@@ -283,7 +285,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
                   ? 'Ninguna regla tiene movimientos pendientes hoy.'
                   : `${dueCount} regla${dueCount === 1 ? '' : 's'} con movimientos pendientes.`}
               </span>
-              <Button onClick={() => void generate()} busy={generating} disabled={dueCount === 0}>
+              <Button onClick={() => void generate()} busy={generating} disabled={dueCount === 0 || readOnly}>
                 Generar movimientos que tocan
               </Button>
             </div>
@@ -309,10 +311,10 @@ export default function RecurringPage({ userId }: { userId: string }) {
                       </span>
                     </span>
                     <span className="row-end">
-                      <button type="button" className="link" onClick={() => openEdit(r)}>
+                      <button type="button" className="link" disabled={readOnly} onClick={() => openEdit(r)}>
                         Editar
                       </button>
-                      <button type="button" className="link danger" onClick={() => void remove(r)}>
+                      <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(r)}>
                         Borrar
                       </button>
                     </span>

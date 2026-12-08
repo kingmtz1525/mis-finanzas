@@ -67,11 +67,42 @@ Estado (diciembre 2026):
   omitidos por duplicado y errores), con RLS de un solo usuario
   (`auth.uid() = user_id`). Sin datos de ejemplo: solo estructura.
 
-- `0004_goals_settings.sql` — PENDIENTE de aplicar: crea
-  `finance_savings_goals` (objetivos de ahorro) y
+- `0004_goals_settings.sql` — Aplicada 2026-12-07 (verificada por REST:
+  42501): crea `finance_savings_goals` (objetivos de ahorro) y
   `finance_user_settings` (hash SHA-256 con sal del PIN y bloqueo por
   inactividad), y agrega `transfer_fee` a `finance_recurring_rules`,
   todo con RLS de un solo usuario (`auth.uid() = user_id`). Sin datos
   de ejemplo: solo estructura. Verificación por REST: 42501 = existe
   con RLS; 404 PGRST205 = no existe. Sin ella, objetivos y PIN dan
   error de tabla inexistente; el resto de la app sigue funcionando.
+
+- `0005_trash_trips_household.sql` — PENDIENTE de aplicar: crea
+  `finance_trips` (viajes: nombre, fechas, moneda por defecto MXN,
+  presupuesto, nota, activo; RLS de un solo usuario),
+  `finance_households` (hogares: nombre, dueño) y
+  `finance_household_members` (miembros: hogar, usuario, correo
+  invitado, rol `ver`/`editar`, estado `pendiente`/`activo`, invitado
+  por; único por hogar+correo; CHECK: activo ⇒ user_id no nulo,
+  pendiente ⇒ user_id nulo). Agrega `deleted_at` (papelera) y
+  `trip_id` (FK a finance_trips, on delete set null) a
+  `finance_transactions`, y `read_only` boolean y `dashboard_layout`
+  jsonb a `finance_user_settings`. Funciones `security definer`
+  (evitan recursión de RLS, revocadas de public, solo authenticated):
+  `finance_is_household_member`, `finance_shares_household` y
+  `finance_claim_household_invite` (solo el invitado, por su correo del
+  JWT — comparación insensible a mayúsculas — puede reclamar su
+  invitación). RLS: hogares y miembros solo para dueño/miembro activo
+  (el invitado ve su invitación pendiente por correo); las políticas de
+  `finance_accounts`, `finance_transactions` y `finance_budgets` pasan
+  de owner-only a lectura para dueño o miembro activo del hogar y
+  escritura solo para dueño o miembro con rol `editar` (un miembro con
+  rol `ver` no puede crear/editar/eliminar; un no-miembro no ve nada);
+  `finance_transaction_splits` y `finance_transaction_tags` siguen a su
+  movimiento. NO se comparten en esta fase: PIN y ajustes de seguridad,
+  categorías, etiquetas, beneficiarios, reglas recurrentes, tarjetas,
+  objetivos, viajes ni importaciones. Sin datos de ejemplo: solo
+  estructura. Verificación por REST: 42501 = existe con RLS; 404
+  PGRST205 = no existe. Sin ella, Papelera, Viajes, Hogar, modo solo
+  lectura y tablero personalizable dan error de tabla o columna
+  inexistente; el resto de la app sigue funcionando. No toca 0001–0004
+  ni las tablas del negocio.

@@ -57,6 +57,8 @@ function tx(partial: Partial<Tx>): Tx {
     recurring_rule_id: null,
     transfer_fee: 0,
     created_at: '2026-12-05T12:00:00.000Z',
+    deleted_at: null,
+    trip_id: null,
     ...partial,
   }
 }

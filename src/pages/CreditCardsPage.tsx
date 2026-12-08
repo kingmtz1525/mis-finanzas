@@ -21,6 +21,7 @@ import {
 } from '../lib/data2'
 import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
+import { useReadOnly } from '../lib/readOnly'
 
 const fmtDate = (d: Date) =>
   new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).format(d)
@@ -28,6 +29,7 @@ const fmtDate = (d: Date) =>
 type CardWithAccount = CreditCard & { account: { id: string; name: string } }
 
 export default function CreditCardsPage({ userId }: { userId: string }) {
+  const readOnly = useReadOnly()
   const [cards, setCards] = useState<CardWithAccount[]>([])
   const [assets, setAssets] = useState<Awaited<ReturnType<typeof fetchAccounts>>>([])
   const [balances, setBalances] = useState<Record<string, number>>({})
@@ -58,8 +60,8 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
     try {
       const [allCards, accs, txs, insts] = await Promise.all([
         fetchCreditCards(userId),
-        fetchAccounts(userId),
-        fetchTransactions(userId),
+        fetchAccounts(),
+        fetchTransactions(),
         fetchInstallments(userId),
       ])
       setCards(allCards)
@@ -223,7 +225,7 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
     <div className="page">
       <div className="page-head">
         <h1 className="page-title">Tarjetas de crédito</h1>
-        <Button onClick={openCreate}>+ Tarjeta</Button>
+        <Button onClick={openCreate} disabled={readOnly}>+ Tarjeta</Button>
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
@@ -246,10 +248,10 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
                       </span>
                     </span>
                     <span className="row-end">
-                      <Button variant="ghost" onClick={() => openPay(card)}>
+                      <Button variant="ghost" disabled={readOnly} onClick={() => openPay(card)}>
                         Registrar pago
                       </Button>
-                      <button type="button" className="link danger" onClick={() => void remove(card)}>
+                      <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(card)}>
                         Borrar
                       </button>
                     </span>
@@ -300,7 +302,7 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
                                   type="button"
                                   className="link"
                                   onClick={() => void changeMonthsPaid(inst, -1)}
-                                  disabled={inst.months_paid <= 0}
+                                  disabled={readOnly || inst.months_paid <= 0}
                                 >
                                   −
                                 </button>
@@ -308,7 +310,7 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
                                   type="button"
                                   className="link"
                                   onClick={() => void changeMonthsPaid(inst, 1)}
-                                  disabled={inst.months_paid >= inst.months_total}
+                                  disabled={readOnly || inst.months_paid >= inst.months_total}
                                 >
                                   +
                                 </button>
