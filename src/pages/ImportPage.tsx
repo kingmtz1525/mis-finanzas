@@ -36,14 +36,14 @@ const PREVIEW_ROWS = 8
 
 const fmtDate = (iso: string) =>
   new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(new Date(iso))
 
 const fmtDateTime = (iso: string) =>
   new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
@@ -348,12 +348,12 @@ export default function ImportPage({ userId }: { userId: string }) {
 
           {kind === 'csv' && headers.length > 0 && (
             <div className="card">
-              <h2 className="small">Vista previa y mapeo de columnas</h2>
+              <h2 className="section-title">Vista previa y mapeo de columnas</h2>
               <p className="muted small">
                 Revisa qué columna es cada dato; cambia el mapeo si algo no coincide.
               </p>
               <div style={{ overflowX: 'auto' }}>
-                <table>
+                <table className="table">
                   <thead>
                     <tr>
                       {headers.map((h, i) => (
@@ -401,7 +401,7 @@ export default function ImportPage({ userId }: { userId: string }) {
 
           {kind === 'qif' && candidates.length > 0 && (
             <div className="card">
-              <h2 className="small">Vista previa (QIF)</h2>
+              <h2 className="section-title">Vista previa (QIF)</h2>
               <ul className="list">
                 {candidates.slice(0, PREVIEW_ROWS).map((c) => (
                   <li key={c.rowNumber} className="list-row">
@@ -409,7 +409,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                       {c.fecha} · {c.beneficiario || c.descripcion || 'Sin descripción'}
                       <span className="muted"> · {c.categoria || 'Sin categoría'}</span>
                     </span>
-                    <strong>{money(parseFloat(c.monto) || 0)}</strong>
+                    <strong className="amount">{money(parseFloat(c.monto) || 0)}</strong>
                   </li>
                 ))}
               </ul>
@@ -430,7 +430,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                 </div>
                 <div className="kv">
                   <span>Filas con errores</span>
-                  <strong style={{ color: errorRows.length > 0 ? '#b91c1c' : undefined }}>
+                  <strong className={errorRows.length > 0 ? 'amount-err' : 'amount'}>
                     {errorRows.length}
                   </strong>
                 </div>
@@ -457,7 +457,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                 )}
                 {errorRows.length > 0 && (
                   <div>
-                    <h2 className="small">Errores por fila</h2>
+                    <h2 className="section-title">Errores por fila</h2>
                     <ul className="list">
                       {errorRows.map((v) => (
                         <li key={v.candidate.rowNumber} className="list-row">
@@ -471,7 +471,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                 )}
                 {duplicateRows.length > 0 && (
                   <div>
-                    <h2 className="small">Posibles duplicados</h2>
+                    <h2 className="section-title">Posibles duplicados</h2>
                     <ul className="list">
                       {duplicateRows.map((v) => (
                         <li key={v.candidate.rowNumber} className="list-row">
@@ -489,7 +489,7 @@ export default function ImportPage({ userId }: { userId: string }) {
                     </ul>
                   </div>
                 )}
-                <Button onClick={() => void doImport()} disabled={toImport.length === 0 || readOnly} busy={importing}>
+                <Button className="btn-block" onClick={() => void doImport()} disabled={toImport.length === 0 || readOnly} busy={importing}>
                   Importar {toImport.length} movimiento{toImport.length === 1 ? '' : 's'}
                 </Button>
                 <Button variant="ghost" onClick={clearFile}>
@@ -501,10 +501,10 @@ export default function ImportPage({ userId }: { userId: string }) {
 
           {summary && (
             <div className="card">
-              <h2 className="small">Resumen de la importación</h2>
+              <h2 className="section-title">Resumen de la importación</h2>
               <div className="kv">
                 <span>Importados</span>
-                <strong style={{ color: '#166534' }}>{summary.imported}</strong>
+                <strong className="amount-ok">{summary.imported}</strong>
               </div>
               <div className="kv">
                 <span>Omitidos por duplicado</span>
@@ -512,7 +512,7 @@ export default function ImportPage({ userId }: { userId: string }) {
               </div>
               <div className="kv">
                 <span>Errores</span>
-                <strong style={{ color: summary.errors > 0 ? '#b91c1c' : undefined }}>
+                <strong className={summary.errors > 0 ? 'amount-err' : 'amount'}>
                   {summary.errors}
                 </strong>
               </div>
@@ -535,7 +535,7 @@ export default function ImportPage({ userId }: { userId: string }) {
           )}
 
           <div className="card">
-            <h2 className="small">Historial de importaciones</h2>
+            <h2 className="section-title">Historial de importaciones</h2>
             {historyError && <p className="bad small">{historyError}</p>}
             {!historyError && history.length === 0 && (
               <p className="muted">Aún no hay importaciones.</p>

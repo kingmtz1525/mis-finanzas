@@ -24,7 +24,7 @@ import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
 const fmtDate = (d: Date) =>
-  new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).format(d)
+  new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 
 type CardWithAccount = CreditCard & { account: { id: string; name: string } }
 
@@ -256,26 +256,15 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
                       </button>
                     </span>
                   </div>
-                  <div
-                    style={{
-                      height: 10,
-                      borderRadius: 5,
-                      background: '#e5e7eb',
-                      overflow: 'hidden',
-                    }}
-                  >
+                  <div className="bar-track">
                     <div
-                      style={{
-                        width: `${Math.min(100, usage.percent)}%`,
-                        height: '100%',
-                        background:
-                          usage.percent >= 100 ? '#b91c1c' : usage.percent >= 80 ? '#b45309' : '#166534',
-                      }}
+                      className={`bar-fill ${usage.percent >= 100 ? 'bar-fill-err' : usage.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
+                      style={{ width: `${Math.min(100, usage.percent)}%` }}
                     />
                   </div>
                   <p className="muted small" style={{ margin: 0 }}>
                     Utilizado {money(usage.used)} · Disponible {money(usage.available)} (
-                    {usage.percent}%)
+                    <strong>{usage.percent}%</strong>)
                   </p>
                   <p className="muted small" style={{ margin: 0 }}>
                     Próximo corte: {fmtDate(nextClosingDate(card))} · Fecha límite de pago:{' '}
@@ -283,7 +272,7 @@ export default function CreditCardsPage({ userId }: { userId: string }) {
                   </p>
                   {plans.length > 0 && (
                     <div className="stack">
-                      <h3 style={{ margin: 0 }}>Planes a meses</h3>
+                      <h3 className="section-title">Planes a meses</h3>
                       <ul className="list">
                         {plans.map((inst) => {
                           const left = installmentRemaining(inst)

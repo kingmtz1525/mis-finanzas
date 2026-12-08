@@ -210,7 +210,9 @@ export default function AssistantPage({ userId }: { userId: string }) {
 
   return (
     <div className="page">
-      <h1 className="page-title">Asistente</h1>
+      <div className="page-head">
+        <h1 className="page-title">Asistente</h1>
+      </div>
 
       <div className="card">
         <p className="muted small">
@@ -246,7 +248,7 @@ export default function AssistantPage({ userId }: { userId: string }) {
               mes, cuánto ganaste, cuánto debes en total o cuánto puedes
               ahorrar. Si no puedo responder algo con tus datos, te lo diré.
             </p>
-            <div className="stack">
+            <div className="chips">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <Button key={q} variant="ghost" onClick={() => ask(q)}>
                   {q}
@@ -299,7 +301,9 @@ export default function AssistantPage({ userId }: { userId: string }) {
                         {a.severity === 'alta' ? ' · ¡urgente!' : ''}
                       </span>
                     </span>
-                    {a.amount !== undefined && <strong>{money(a.amount)}</strong>}
+                    {a.amount !== undefined && (
+                      <strong className="amount">{money(a.amount)}</strong>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -332,7 +336,7 @@ export default function AssistantPage({ userId }: { userId: string }) {
                     </span>
                     <span className="row-end">
                       <span className="muted small">{money(r.amount)} c/u</span>
-                      <strong>{money(r.total)}</strong>
+                      <strong className="amount">{money(r.total)}</strong>
                     </span>
                   </li>
                 ))}
@@ -354,7 +358,7 @@ export default function AssistantPage({ userId }: { userId: string }) {
                   {patterns.count} {patterns.count === 1 ? 'movimiento' : 'movimientos'}.
                   Son promedios, no juicios.
                 </p>
-                <h3>Por categoría</h3>
+                <h3 className="section-title">Por categoría</h3>
                 <div className="stack">
                   {patterns.byCategory.map((r) => (
                     <div key={r.categoryId ?? 'sin-categoria'}>
@@ -368,12 +372,15 @@ export default function AssistantPage({ userId }: { userId: string }) {
                         </strong>
                       </div>
                       <div className="bar-track">
-                        <div className="bar-fill" style={{ width: `${Math.min(100, r.percent)}%` }} />
+                        <div
+                          className="bar-fill bar-fill-ok"
+                          style={{ width: `${Math.min(100, r.percent)}%` }}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
-                <h3>Por día de semana</h3>
+                <h3 className="section-title">Por día de semana</h3>
                 <ul className="list">
                   {patterns.byWeekday
                     .filter((d) => d.count > 0)

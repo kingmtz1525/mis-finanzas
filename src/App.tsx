@@ -197,7 +197,7 @@ function Shell({ session }: { session: Session }) {
             <span className="bottom-tab-icon" aria-hidden="true">
               {item.icon}
             </span>
-            {item.label}
+            <span>{item.label}</span>
           </NavLink>
         ))}
       </nav>

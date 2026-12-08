@@ -22,6 +22,20 @@ import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 import { round2 } from '../lib/money'
 
+const ACCOUNT_TYPE_ICON: Record<AccountType, string> = {
+  efectivo: '$',
+  banco: '▣',
+  ahorro: '◉',
+  debito: '▭',
+  credito: '▭',
+  inversion: '↗',
+  activo: '▣',
+  prestamo: '⇄',
+  hipoteca: '⌂',
+  deuda: '↓',
+  por_cobrar: '↩',
+}
+
 const ALL_TYPES: AccountType[] = [
   'efectivo',
   'banco',
@@ -38,7 +52,7 @@ const ALL_TYPES: AccountType[] = [
 
 const fmtDate = (iso: string) => {
   const d = new Date(iso)
-  return new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).format(d)
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
 export default function AccountsPage({ userId }: { userId: string }) {
@@ -195,16 +209,27 @@ export default function AccountsPage({ userId }: { userId: string }) {
     )
   }
 
-  function renderGroup(title: string, list: Account[]) {
+  function renderGroup(title: string, list: Account[], tone: 'activo' | 'pasivo') {
     if (list.length === 0) return null
     return (
       <div className="card">
-        <h2>
-          {title} · {money(subtotal(list))}
+        <h2 className="card-title">
+          {title} · <span className="amount">{money(subtotal(list))}</span>
         </h2>
         <ul className="list">
           {list.map((a) => (
             <li key={a.id} className="list-row">
+              <span>
+                <span
+                  className="tx-icon"
+                  style={{
+                    background: tone === 'activo' ? 'var(--accent-soft)' : 'var(--err-soft)',
+                    color: tone === 'activo' ? 'var(--accent)' : 'var(--err)',
+                  }}
+                  aria-hidden="true"
+                >
+                  {ACCOUNT_TYPE_ICON[a.type]}
+                </span>{' '}
               <button type="button" className="link" disabled={readOnly} onClick={() => setSelectedId(a.id)}>
                 {a.name}
                 <span className="muted small">
@@ -213,8 +238,9 @@ export default function AccountsPage({ userId }: { userId: string }) {
                   {!a.is_active ? ' · Inactiva' : ''}
                 </span>
               </button>
+              </span>
               <span className="row-end">
-                <strong>{money(balances[a.id] ?? 0)}</strong>
+                <strong className="amount">{money(balances[a.id] ?? 0)}</strong>
                 <button type="button" className="link" onClick={() => openEdit(a)}>
                   Editar
                 </button>
@@ -246,16 +272,19 @@ export default function AccountsPage({ userId }: { userId: string }) {
             <p className="muted">Aún no hay cuentas. Crea la primera.</p>
           ) : (
             <>
-              {renderGroup('Activos', assets)}
-              {renderGroup('Pasivos', liabilities)}
-              <p className="muted">
-                Patrimonio neto: {money(round2(subtotal(assets) - subtotal(liabilities)))}
-              </p>
+              {renderGroup('Activos', assets, 'activo')}
+              {renderGroup('Pasivos', liabilities, 'pasivo')}
+              <div className="card">
+                <span className="card-title">Patrimonio neto</span>
+                <strong className="amount-hero">
+                  {money(round2(subtotal(assets) - subtotal(liabilities)))}
+                </strong>
+              </div>
             </>
           )}
           {selected && (
             <div className="card">
-              <h2>
+              <h2 className="card-title">
                 {selected.name} · {selected.currency}
                 <span className="muted small">
                   {' '}
@@ -283,7 +312,11 @@ export default function AccountsPage({ userId }: { userId: string }) {
                           </span>
                         </span>
                         <span className="row-end">
-                          <strong style={{ color: effect > 0 ? '#166534' : effect < 0 ? '#b91c1c' : undefined }}>
+                          <strong
+                            className={
+                              effect > 0 ? 'amount amount-ok' : effect < 0 ? 'amount amount-err' : 'amount'
+                            }
+                          >
                             {effect > 0 ? '+' : ''}
                             {money(effect)}
                           </strong>

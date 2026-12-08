@@ -12,6 +12,14 @@ import { useReadOnly } from '../lib/readOnly'
 
 const SCOPE_LABEL: Record<Scope, string> = { personal: 'Personal', negocio: 'Negocio' }
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
+
 export default function EntriesPage({ userId, kind }: { userId: string; kind: EntryKind }) {
   const readOnly = useReadOnly()
   const title = kind === 'ingreso' ? 'Ingresos' : 'Egresos'
@@ -113,7 +121,7 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
           <button
             key={s}
             type="button"
-            className={`chip ${scope === s ? 'chip-on' : ''}`}
+            className={`chip ${scope === s ? 'active' : ''}`}
             onClick={() => setScope(s)}
           >
             {s === 'todo' ? 'Todo' : SCOPE_LABEL[s]}
@@ -134,9 +142,11 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
                   <li key={r.id} className="list-row">
                     <span>
                       {r.label} <span className="tag">POS · Automático</span>
-                      <span className="muted small"> · {r.date}</span>
+                      <span className="muted small"> · {fmtDate(r.date)}</span>
                     </span>
-                    <strong>{money(r.total)}</strong>
+                    <strong className={kind === 'ingreso' ? 'amount-ok' : 'amount-err'}>
+                      {money(r.total)}
+                    </strong>
                   </li>
                 ))}
               </ul>
@@ -154,12 +164,14 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
                       {e.category || (kind === 'ingreso' ? 'Ingreso' : 'Egreso')}
                       <span className="muted small">
                         {' '}
-                        · {SCOPE_LABEL[e.scope]} · {e.entry_date}
+                        · {SCOPE_LABEL[e.scope]} · {fmtDate(e.entry_date)}
                         {e.note ? ` · ${e.note}` : ''}
                       </span>
                     </span>
                     <span className="row-end">
-                      <strong>{money(Number(e.amount))}</strong>
+                      <strong className={kind === 'ingreso' ? 'amount-ok' : 'amount-err'}>
+                        {money(Number(e.amount))}
+                      </strong>
                       <button type="button" className="link danger" disabled={readOnly} onClick={() => void remove(e.id)}>
                         Borrar
                       </button>
@@ -168,7 +180,9 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
                 ))}
               </ul>
             )}
-            <p className="muted">Total manual: {money(totalManual)}</p>
+            <p className="muted">
+              Total manual: <strong className="amount">{money(totalManual)}</strong>
+            </p>
           </div>
         </div>
       )}
@@ -190,7 +204,7 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
                   <button
                     key={s}
                     type="button"
-                    className={`chip ${entryScope === s ? 'chip-on' : ''}`}
+                    className={`chip ${entryScope === s ? 'active' : ''}`}
                     onClick={() => setEntryScope(s)}
                   >
                     {SCOPE_LABEL[s]}
@@ -223,7 +237,7 @@ export default function EntriesPage({ userId, kind }: { userId: string; kind: En
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>

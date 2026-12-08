@@ -1,58 +1,106 @@
-/* MIS FINANZAS — limpio, formal y con aire, como el POS.
-   Acento verde sobrio (#166534) sobre fondo neutro claro; títulos con serif. */
+/* MIS FINANZAS — sistema de diseño.
+   Inspiración funcional en Bluecoins (muro de tarjetas, código semántico
+   verde/rojo/azul, listas agrupadas por fecha), identidad visual propia.
+   Tipografía sans en todo; sin serif. Temas: claro (por defecto, sin
+   atributo), oscuro (data-theme="oscuro", alias "dark") y AMOLED
+   (data-theme="amoled"). App.tsx escribe el atributo en <html>. */
 
 :root {
-  --accent: #166534;
-  --accent-ink: #14532d;
-  --bg: #f6f7f4;
-  --card: #ffffff;
-  --ink: #1c2420;
-  --muted: #6b7280;
-  --line: #e3e6e0;
-  --radius: 16px;
-  --ok: #166534;
-  --err: #b3261e;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 14px rgb(0 0 0 / 0.05);
-  --input-bg: #ffffff;
-  --tag-bg: #eef2ee;
-  --bar-track: #e8eae6;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* Tema claro */
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --text: #17202a;
+  --muted: #5f6b7a;
+  --border: #e2e8f0;
+  --accent: #1565c0;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e3eefb;
+  --ok: #2e7d32;
+  --ok-soft: #e6f4ea;
+  --err: #c62828;
+  --err-soft: #fdecea;
   --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --transfer: #1565c0;
+  --bar-track: #e5e7eb;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.10);
+  --shadow-top: 0 -2px 12px rgb(16 24 40 / 0.06);
+
+  /* Radios y espaciado */
+  --radius-card: 16px;
+  --radius-btn: 12px;
+  --radius-input: 12px;
+  --radius-pill: 999px;
+  --page-pad: 16px;
+  --card-gap: 12px;
+
+  /* Alias heredados (los usan páginas y gráficas SVG con los nombres viejos) */
+  --card: var(--surface);
+  --ink: var(--text);
+  --line: var(--border);
+  --accent-ink: #0d47a1;
+  --input-bg: var(--surface);
+  --tag-bg: var(--accent-soft);
+  --radius: var(--radius-card);
 }
 
-/* Tema oscuro (se activa con data-theme="dark" en <html>). */
+/* Tema oscuro (se activa con data-theme="oscuro" en <html>;
+   "dark" se conserva como alias). */
+[data-theme='oscuro'],
 [data-theme='dark'] {
-  --accent: #4ade80;
-  --accent-ink: #86efac;
-  --bg: #121417;
-  --card: #1c1f24;
-  --ink: #e8eaed;
+  --bg: #121214;
+  --surface: #1e1e21;
+  --surface-2: #26262a;
+  --text: #e8eaed;
   --muted: #9aa0a6;
-  --line: #2a2e35;
-  --ok: #4ade80;
-  --err: #f28b82;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.3);
-  --input-bg: #26292f;
-  --tag-bg: #26292f;
-  --bar-track: #2a2e35;
-  --warn: #fbbc04;
+  --border: #2e2e33;
+  --accent: #64b5f6;
+  --accent-contrast: #0b1c2c;
+  --accent-soft: #1d2f45;
+  --ok: #66bb6a;
+  --ok-soft: #1d2f1e;
+  --err: #ef5350;
+  --err-soft: #3a1d1d;
+  --warn: #fbbf24;
+  --warn-soft: #33270d;
+  --transfer: #64b5f6;
+  --bar-track: #2a2a2e;
+  --shadow: none;
+  --shadow-top: none;
+
+  --accent-ink: #64b5f6;
+  --input-bg: var(--surface-2);
+  --tag-bg: var(--accent-soft);
 }
 
-/* Tema AMOLED: negro puro. */
+/* Tema AMOLED: negro verdadero. */
 [data-theme='amoled'] {
-  --accent: #4ade80;
-  --accent-ink: #86efac;
   --bg: #000000;
-  --card: #0a0a0a;
-  --ink: #e8eaed;
-  --muted: #9aa0a6;
-  --line: #1f1f1f;
-  --ok: #4ade80;
-  --err: #f28b82;
+  --surface: #0b0b0d;
+  --surface-2: #131316;
+  --text: #ededed;
+  --muted: #8e8e93;
+  --border: #1f1f23;
+  --accent: #64b5f6;
+  --accent-contrast: #06121f;
+  --accent-soft: #12233a;
+  --ok: #4caf50;
+  --ok-soft: #0f1f10;
+  --err: #e57373;
+  --err-soft: #2a1214;
+  --warn: #fbbf24;
+  --warn-soft: #241b06;
+  --transfer: #64b5f6;
+  --bar-track: #1c1c1e;
   --shadow: none;
-  --input-bg: #111111;
-  --tag-bg: #1a1a1a;
-  --bar-track: #1f1f1f;
-  --warn: #fbbc04;
+  --shadow-top: none;
+
+  --accent-ink: #64b5f6;
+  --input-bg: var(--surface-2);
+  --tag-bg: var(--accent-soft);
 }
 
 * { box-sizing: border-box; }
@@ -62,8 +110,8 @@ html, body { overscroll-behavior: none; }
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  font-family: var(--font);
   font-size: 16px;
   line-height: 1.5;
   touch-action: manipulation;
@@ -76,11 +124,17 @@ input, textarea, select, [contenteditable] {
   -webkit-touch-callout: default;
 }
 
+/* Tipografía: todo sans. Escala: h1 de página 1.25rem/700,
+   h2 de sección 1rem/700, cuerpo .95rem, secundario .8rem muted. */
 h1, h2, h3 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font);
   line-height: 1.2;
   margin: 0;
 }
+
+h1 { font-size: 1.25rem; font-weight: 700; }
+h2 { font-size: 1rem; font-weight: 700; }
+h3 { font-size: 0.95rem; font-weight: 700; }
 
 a { color: var(--accent); }
 
@@ -95,7 +149,8 @@ button { font: inherit; }
   gap: 0.6rem;
   min-height: 60px;
   padding: calc(env(safe-area-inset-top) + 0.55rem) 0.9rem 0.55rem;
-  background: var(--bg);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .appbar-logo {
@@ -106,14 +161,14 @@ button { font: inherit; }
   height: 36px;
   border-radius: 10px;
   background: var(--accent);
-  color: #fff;
-  font-family: Georgia, serif;
+  color: var(--accent-contrast);
+  font-family: var(--font);
   font-weight: 700;
   font-size: 1.25rem;
 }
 
 .appbar-title {
-  font-family: Georgia, serif;
+  font-family: var(--font);
   font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: 0.02em;
@@ -124,8 +179,9 @@ button { font: inherit; }
 /* Aviso persistente del modo solo lectura (Fase 4). */
 .readonly-banner {
   padding: 0.55rem 0.9rem;
-  background: var(--warn);
-  color: var(--bg);
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-bottom: 1px solid var(--border);
   font-size: 0.85rem;
   font-weight: 600;
   text-align: center;
@@ -142,9 +198,9 @@ button { font: inherit; }
   justify-content: space-around;
   gap: 0.2rem;
   padding: 0.45rem 0.4rem calc(env(safe-area-inset-bottom) + 0.45rem);
-  background: var(--card);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.06);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-top);
 }
 
 .bottom-tab {
@@ -162,16 +218,21 @@ button { font: inherit; }
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
 }
 
 .bottom-tab-icon { font-size: 1.25rem; line-height: 1; }
 
-.bottom-tab-on { color: var(--accent-ink); background: var(--tag-bg); }
+/* Pestaña activa: color de acento + indicador superior. */
+.bottom-tab-on {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
 
-.content { padding: 1rem 0.9rem 6.5rem; max-width: 720px; margin: 0 auto; }
+.content { padding: var(--page-pad) 0.9rem 6.5rem; max-width: 720px; margin: 0 auto; }
 
-.page { display: flex; flex-direction: column; gap: 1rem; }
+.page { display: flex; flex-direction: column; gap: var(--card-gap); }
 
 .page-head {
   display: flex;
@@ -180,16 +241,24 @@ button { font: inherit; }
   gap: 0.75rem;
 }
 
-.page-title { font-size: 1.6rem; }
+.page-title { font-size: 1.25rem; font-weight: 700; }
+
+.section-title { font-size: 1rem; font-weight: 700; margin: 20px 0 8px; }
 
 /* Tarjetas y pilas */
 .card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  margin-bottom: var(--card-gap);
   box-shadow: var(--shadow);
 }
+
+/* La última tarjeta de una página no necesita margen extra. */
+.page > .card:last-child { margin-bottom: 0; }
+
+.card-title { font-size: 1rem; font-weight: 700; }
 
 .stack { display: flex; flex-direction: column; gap: 0.85rem; }
 
@@ -201,18 +270,39 @@ button { font: inherit; }
 
 .hero-card { display: flex; flex-direction: column; gap: 0.25rem; }
 
-.hero-amount {
-  font-family: Georgia, serif;
-  font-size: 2.2rem;
+/* Importes: cifras tabulares, sin serif. */
+.amount {
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--accent-ink);
-  line-height: 1.15;
 }
 
-.big { font-size: 1.5rem; font-weight: 700; color: var(--accent-ink); }
+.amount-hero {
+  font-family: var(--font);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-amount {
+  font-family: var(--font);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount-ok { color: var(--ok); }
+.amount-err { color: var(--err); }
+.amount-transfer { color: var(--transfer); }
+.amount-strong { font-weight: 700; }
+
+.big { font-size: 1.5rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 
 .stat-card { display: flex; flex-direction: column; gap: 0.25rem; }
-.stat-card strong { font-size: 1.3rem; }
+.stat-card strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 
 .kv {
   display: flex;
@@ -223,18 +313,52 @@ button { font: inherit; }
 }
 
 .muted { color: var(--muted); }
-.small { font-size: 0.85rem; }
+.small { font-size: 0.8rem; }
 .bad { color: var(--err); font-weight: 600; }
+
+/* Filas de movimientos (lista agrupada por fecha, importe a la derecha). */
+.tx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tx-row:last-child { border-bottom: none; }
+
+.tx-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--icon-bg, var(--accent-soft));
+  color: var(--icon-fg, var(--accent));
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tx-group-date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 16px 0 6px;
+}
 
 /* Botones */
 .btn {
   min-height: 48px;
-  padding: 0.6rem 1.1rem;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
-  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -244,11 +368,24 @@ button { font: inherit; }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
-  width: 100%;
+  color: var(--accent-contrast);
+  width: auto;
 }
 
-.btn-ghost { color: var(--accent-ink); border-color: #bcd8bf; background: #f0f6f0; }
+/* Ancho completo, para formularios y modales. */
+.btn-block { width: 100%; }
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--err);
+  border-color: var(--err);
+  color: #fff;
+}
 
 .link {
   background: none;
@@ -267,16 +404,17 @@ button { font: inherit; }
 .chip {
   min-height: 40px;
   padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--muted);
   font-weight: 600;
   cursor: pointer;
 }
 
+.chip.active,
 .chip-on {
-  color: #fff;
+  color: var(--accent-contrast);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -284,14 +422,15 @@ button { font: inherit; }
 .tag {
   display: inline-block;
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: var(--tag-bg);
-  color: var(--accent-ink);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.78rem;
   font-weight: 700;
 }
 
-.tag-ok { background: #e3efe4; color: var(--accent-ink); }
+.tag-ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
 
 /* Formularios */
 .field { display: flex; flex-direction: column; gap: 0.3rem; }
@@ -304,10 +443,10 @@ input, select, textarea {
   font: inherit;
   min-height: 48px;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
   background: var(--input-bg);
-  color: var(--ink);
+  color: var(--text);
   width: 100%;
 }
 
@@ -322,7 +461,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   align-items: baseline;
   gap: 0.75rem;
   padding: 0.6rem 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 
 .list-row:last-child { border-bottom: none; }
@@ -331,6 +470,37 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .card-list .card { display: flex; flex-direction: column; gap: 0.5rem; }
 
 .row-end { display: flex; align-items: center; gap: 0.75rem; }
+
+/* Tablas (p. ej. vista previa de importación). */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.table th {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table tr:last-child td { border-bottom: none; }
+
+.table .num,
+.table td.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* Modal */
 .overlay {
@@ -348,7 +518,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   width: min(94vw, 480px);
   max-height: 88vh;
   overflow-y: auto;
-  background: var(--card);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 1.1rem 1.2rem 1.3rem;
   display: flex;
@@ -363,14 +534,15 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   gap: 0.75rem;
 }
 
-.modal-head h2 { font-size: 1.35rem; }
+.modal-head h2 { font-size: 1.25rem; }
 
 .modal-x {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--bg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
@@ -393,11 +565,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   margin: 0 auto 0.75rem;
   border-radius: 18px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-contrast);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: Georgia, serif;
+  font-family: var(--font);
   font-size: 2rem;
   font-weight: 700;
 }
@@ -410,22 +582,25 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   .overlay { align-items: center; }
 }
 
-/* Barras de presupuesto y de tarjetas */
+/* Barras de presupuesto y de tarjetas (semáforo: ok / ámbar / rojo). */
 .bar-track {
-  height: 10px;
-  border-radius: 999px;
+  height: 8px;
+  border-radius: var(--radius-pill);
   background: var(--bar-track);
   overflow: hidden;
 }
 
-.bar-fill { height: 100%; border-radius: 999px; background: var(--ok); }
+.bar-fill { height: 100%; border-radius: var(--radius-pill); background: var(--ok); }
+.bar-fill-ok { background: var(--ok); }
 .bar-fill-warn { background: var(--warn); }
+.bar-fill-err { background: var(--err); }
 .bar-fill-bad { background: var(--err); }
+.bar-fill-accent { background: var(--accent); }
 
 /* Gráfica de barras (SVG hecho a mano, sin librerías) */
 .chart { width: 100%; height: auto; display: block; }
 .chart-label { font-size: 10px; fill: var(--muted); }
-.chart-value { font-size: 10px; font-weight: 700; fill: var(--ink); }
+.chart-value { font-size: 10px; font-weight: 700; fill: var(--text); }
 
 /* Accesos rápidos del tablero */
 .quick-grid {
@@ -440,10 +615,10 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   align-items: flex-start;
   gap: 0.2rem;
   padding: 0.9rem 1rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
   box-shadow: var(--shadow);
@@ -464,15 +639,53 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   width: 100%;
   min-height: 52px;
   padding: 0.7rem 0.9rem;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   text-align: left;
 }
+
+/* Teclado numérico del PIN (LockPage y Seguridad). */
+.pinpad {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.pinpad-dots { display: flex; gap: 0.9rem; }
+
+.pinpad-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: transparent;
+}
+
+.pinpad-dot-on { background: var(--accent); }
+
+.pinpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 0.6rem;
+}
+
+.pinpad-key {
+  height: 64px;
+  font-size: 1.5rem;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pinpad-key:disabled { opacity: 0.45; cursor: default; }
 
 /* El checkbox no es un campo de texto: no lleva ancho completo ni 48px. */
 input[type='checkbox'] {

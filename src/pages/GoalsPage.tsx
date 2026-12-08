@@ -25,6 +25,13 @@ import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
 export default function GoalsPage({ userId }: { userId: string }) {
   const readOnly = useReadOnly()
   const [goals, setGoals] = useState<SavingsGoal[]>([])
@@ -215,7 +222,9 @@ export default function GoalsPage({ userId }: { userId: string }) {
         <div className="list-row" style={{ borderBottom: 'none', padding: 0 }}>
           <span>
             <strong>{g.name}</strong>
-            {g.target_date && <span className="muted small"> · para el {g.target_date}</span>}
+            {g.target_date && (
+              <span className="muted small"> · para el {fmtDate(g.target_date)}</span>
+            )}
             {progress.reached && g.is_active && (
               <span className="tag tag-ok" style={{ marginLeft: 8 }}>
                 ¡Meta alcanzada!
@@ -236,7 +245,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
         </div>
         <div className="bar-track">
           <div
-            className={`bar-fill ${progress.percent >= 80 && progress.percent < 100 ? 'bar-fill-warn' : ''}`}
+            className={`bar-fill ${progress.percent >= 100 ? 'bar-fill-err' : progress.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -299,7 +308,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
           )}
           {inactive.length > 0 && (
             <>
-              <h2 className="muted small">Inactivos</h2>
+              <h2 className="section-title">Inactivos</h2>
               {inactive.map(goalCard)}
             </>
           )}
@@ -337,7 +346,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
               </select>
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>
@@ -373,7 +382,7 @@ export default function GoalsPage({ userId }: { userId: string }) {
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Registrar aporte
             </Button>
           </form>

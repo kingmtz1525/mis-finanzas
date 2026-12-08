@@ -50,6 +50,10 @@ interface NewData {
 
 const NOW = () => new Date()
 
+/** Fecha corta unificada: "7 dic 2026" (día numérico + mes corto + año). */
+const fmtDate = (d: Date) =>
+  new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
+
 /** Gráfica de barras (SVG hecho a mano): ingresos vs gastos de los últimos 6 meses. */
 function CashChart({ series }: { series: { label: string; ingresos: number; gastos: number }[] }) {
   const max = Math.max(1, ...series.flatMap((s) => [s.ingresos, s.gastos]))
@@ -279,9 +283,9 @@ export default function Home({ userId }: { userId: string }) {
   // `negocio` solo cuando hay resumen del negocio (v0).
   const cards: Record<string, ReactNode> = {
     saldo: data ? (
-      <div className="card hero-card">
-        <span className="muted">Saldo total de cuentas</span>
-        <strong className="hero-amount">{money(cash)}</strong>
+      <div className="card">
+        <span className="card-title">Saldo total de cuentas</span>
+        <strong className="amount-hero">{money(cash)}</strong>
         <span className="muted">
           Patrimonio neto {money(worth?.neto ?? 0)} · Activos {money(worth?.activos ?? 0)} ·
           Pasivos {money(worth?.pasivos ?? 0)}
@@ -292,38 +296,40 @@ export default function Home({ userId }: { userId: string }) {
       <div className="grid-2">
         <div className="card stat-card">
           <span className="muted">Ingresos del mes</span>
-          <strong>{money(month?.ingresos ?? 0)}</strong>
+          <strong className="amount amount-ok">{money(month?.ingresos ?? 0)}</strong>
         </div>
         <div className="card stat-card">
           <span className="muted">Gastos del mes</span>
-          <strong>{money(month?.gastos ?? 0)}</strong>
-          <span className="muted small">Balance {money(month?.balance ?? 0)}</span>
+          <strong className="amount amount-err">{money(month?.gastos ?? 0)}</strong>
+          <span className="muted small">
+            Balance <span className="amount">{money(month?.balance ?? 0)}</span>
+          </span>
         </div>
       </div>
     ) : null,
     accesos: data ? (
       <div className="quick-grid">
         <Link className="quick-btn" to="/movimientos">
-          + Registrar movimiento
+          <span aria-hidden="true">⇄</span> Registrar movimiento
           <small>Gasto, ingreso o transferencia</small>
         </Link>
         <Link className="quick-btn" to="/cuentas">
-          Cuentas
+          <span aria-hidden="true">▣</span> Cuentas
           <small>{data.accounts.filter((a) => a.is_active).length} activas</small>
         </Link>
         <Link className="quick-btn" to="/presupuestos">
-          Presupuestos
+          <span aria-hidden="true">▦</span> Presupuestos
           <small>{data.budgets.filter((b) => b.is_active).length} activos</small>
         </Link>
         <Link className="quick-btn" to="/tarjetas">
-          Tarjetas
+          <span aria-hidden="true">▭</span> Tarjetas
           <small>{data.cards.length} registradas</small>
         </Link>
       </div>
     ) : null,
     grafica: data ? (
       <div className="card">
-        <h2>Ingresos y gastos · últimos 6 meses</h2>
+        <h2 className="card-title">Ingresos y gastos · últimos 6 meses</h2>
         <p className="muted small">
           <span style={{ color: 'var(--ok)' }}>■</span> Ingresos{' '}
           <span style={{ color: 'var(--err)' }}>■</span> Gastos · las transferencias no
@@ -334,7 +340,7 @@ export default function Home({ userId }: { userId: string }) {
     ) : null,
     comparacion: data ? (
       <div className="card">
-        <h2>Comparación con meses anteriores</h2>
+        <h2 className="card-title">Comparación con meses anteriores</h2>
         {series.length === 0 ? (
           <p className="muted">Sin datos todavía.</p>
         ) : (
@@ -343,9 +349,9 @@ export default function Home({ userId }: { userId: string }) {
               <li key={s.label} className="list-row">
                 <span>{s.label}</span>
                 <span className="row-end">
-                  <span className="muted small">+{money(s.ingresos)}</span>
-                  <span className="muted small">−{money(s.gastos)}</span>
-                  <strong>{money(s.ingresos - s.gastos)}</strong>
+                  <span className="amount-ok small">+{money(s.ingresos)}</span>
+                  <span className="amount-err small">−{money(s.gastos)}</span>
+                  <strong className="amount">{money(s.ingresos - s.gastos)}</strong>
                 </span>
               </li>
             ))}
@@ -355,7 +361,7 @@ export default function Home({ userId }: { userId: string }) {
     ) : null,
     presupuestos: data ? (
       <div className="card">
-        <h2>Presupuestos</h2>
+        <h2 className="card-title">Presupuestos</h2>
         {budgetRows.length === 0 ? (
           <p className="muted">
             Aún no hay presupuestos. <Link to="/presupuestos">Crea el primero</Link>.
@@ -372,7 +378,7 @@ export default function Home({ userId }: { userId: string }) {
                 </div>
                 <div className="bar-track">
                   <div
-                    className={`bar-fill ${spent.percent >= 100 ? 'bar-fill-bad' : spent.percent >= 80 ? 'bar-fill-warn' : ''}`}
+                    className={`bar-fill ${spent.percent >= 100 ? 'bar-fill-err' : spent.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
                     style={{ width: `${Math.min(100, spent.percent)}%` }}
                   />
                 </div>
@@ -385,7 +391,7 @@ export default function Home({ userId }: { userId: string }) {
     ) : null,
     proximos: data ? (
       <div className="card">
-        <h2>Próximos pagos · 30 días</h2>
+        <h2 className="card-title">Próximos pagos · 30 días</h2>
         {upcoming.length === 0 ? (
           <p className="muted">Nada por vencer en los próximos 30 días.</p>
         ) : (
@@ -396,10 +402,10 @@ export default function Home({ userId }: { userId: string }) {
                   {u.label}
                   <span className="muted small">
                     {' '}
-                    · vence {u.due.toLocaleDateString('es-MX')}
+                    · vence {fmtDate(u.due)}
                   </span>
                 </span>
-                <strong>{money(u.amount)}</strong>
+                <strong className="amount">{money(u.amount)}</strong>
               </li>
             ))}
           </ul>
@@ -408,7 +414,7 @@ export default function Home({ userId }: { userId: string }) {
     ) : null,
     recordatorios: data ? (
       <div className="card">
-        <h2>Recordatorios · próximos 7 días</h2>
+        <h2 className="card-title">Recordatorios · próximos 7 días</h2>
         {reminders.length === 0 ? (
           <p className="muted">Sin vencimientos ni avisos próximos.</p>
         ) : (
@@ -422,13 +428,13 @@ export default function Home({ userId }: { userId: string }) {
                   {r.label}
                   <span className="muted small">
                     {' '}
-                    · vence {r.due.toLocaleDateString('es-MX')}
+                    · vence {fmtDate(r.due)}
                   </span>
                   {r.severity === 'alta' && (
                     <span className="bad small"> ¡Urgente!</span>
                   )}
                 </span>
-                {r.amount !== undefined && <strong>{money(r.amount)}</strong>}
+                {r.amount !== undefined && <strong className="amount">{money(r.amount)}</strong>}
               </li>
             ))}
           </ul>
@@ -438,7 +444,7 @@ export default function Home({ userId }: { userId: string }) {
     tarjetas:
       data && cardRows.length > 0 ? (
         <div className="card">
-          <h2>Tarjetas de crédito</h2>
+          <h2 className="card-title">Tarjetas de crédito</h2>
           <div className="stack">
             {cardRows.map(({ card, usage }) => (
               <div key={card.id}>
@@ -446,11 +452,11 @@ export default function Home({ userId }: { userId: string }) {
                   <span>
                     {card.account.name} · usado {money(usage.used)}
                   </span>
-                  <strong>Disponible {money(usage.available)}</strong>
+                  <strong className="amount">Disponible {money(usage.available)}</strong>
                 </div>
                 <div className="bar-track">
                   <div
-                    className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-bad' : usage.percent >= 70 ? 'bar-fill-warn' : ''}`}
+                    className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-err' : usage.percent >= 70 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
                     style={{ width: `${Math.min(100, usage.percent)}%` }}
                   />
                 </div>
@@ -463,26 +469,26 @@ export default function Home({ userId }: { userId: string }) {
       <div className="grid-2">
         <div className="card stat-card">
           <span className="muted">Te deben</span>
-          <strong>{money(summary.teDeben)}</strong>
+          <strong className="amount amount-ok">{money(summary.teDeben)}</strong>
           <span className="muted small">Deudas por cobrar y préstamos otorgados</span>
         </div>
         <div className="card stat-card">
           <span className="muted">Debes</span>
-          <strong>{money(summary.debes)}</strong>
+          <strong className="amount amount-err">{money(summary.debes)}</strong>
           <span className="muted small">Deudas por pagar y préstamos obtenidos</span>
         </div>
       </div>
     ) : null,
     negocio: summary ? (
       <div className="card">
-        <h2>Negocio · {monthLabel()}</h2>
+        <h2 className="card-title">Negocio · {monthLabel()}</h2>
         <div className="kv">
           <span>Ingresos del mes</span>
-          <strong>{money(summary.negocioMesIngresos)}</strong>
+          <strong className="amount amount-ok">{money(summary.negocioMesIngresos)}</strong>
         </div>
         <div className="kv">
           <span>Egresos del mes</span>
-          <strong>{money(summary.negocioMesEgresos)}</strong>
+          <strong className="amount amount-err">{money(summary.negocioMesEgresos)}</strong>
         </div>
         <p className="muted small">
           Las ventas y compras del POS entran en automático; lo que registres a mano como
@@ -505,7 +511,7 @@ export default function Home({ userId }: { userId: string }) {
 
       {dataError && (
         <div className="card">
-          <strong>Cuentas y movimientos aún no disponibles</strong>
+          <strong className="card-title">Cuentas y movimientos aún no disponibles</strong>
           <p className="muted small">
             Faltan las tablas de la migración 0002 en la base de datos. Cuando se apliquen,
             aquí verás tus cuentas, movimientos, presupuestos y tarjetas.

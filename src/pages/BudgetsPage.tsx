@@ -29,11 +29,11 @@ const PERIOD_LABEL: Record<BudgetPeriod, string> = {
 
 const PERIODS: BudgetPeriod[] = ['diario', 'semanal', 'mensual', 'trimestral', 'anual', 'personalizado']
 
-function barColor(percent: number): string {
-  if (percent >= 100) return '#b91c1c'
-  if (percent >= 80) return '#b45309'
-  return '#166534'
-}
+/** Fecha corta unificada: "7 dic 2026". Recibe ISO AAAA-MM-DD (fecha local). */
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+    new Date(`${iso}T00:00:00`),
+  )
 
 export default function BudgetsPage({ userId }: { userId: string }) {
   const readOnly = useReadOnly()
@@ -207,6 +207,20 @@ export default function BudgetsPage({ userId }: { userId: string }) {
             active.map((b) => {
               const result = budgetSpent(b, txs, splits, categories)
               const pct = Math.min(100, result.percent)
+              // Marcador de "hoy" sobre la barra, solo en periodo personalizado
+              // (es el único con inicio/fin disponibles en el componente).
+              const todayPos =
+                b.period === 'personalizado' && b.custom_start && b.custom_end
+                  ? (() => {
+                      const start = new Date(`${b.custom_start}T00:00:00`).getTime()
+                      const end = new Date(`${b.custom_end}T00:00:00`).getTime()
+                      const today = new Date()
+                      today.setHours(0, 0, 0, 0)
+                      const t = today.getTime()
+                      if (end <= start || t < start || t > end) return null
+                      return ((t - start) / (end - start)) * 100
+                    })()
+                  : null
               return (
                 <div key={b.id} className="card">
                   <div className="list-row" style={{ borderBottom: 'none', padding: 0 }}>
@@ -216,7 +230,7 @@ export default function BudgetsPage({ userId }: { userId: string }) {
                         {' '}
                         · {PERIOD_LABEL[b.period]}
                         {b.period === 'personalizado' && b.custom_start && b.custom_end
-                          ? ` · ${b.custom_start} a ${b.custom_end}`
+                          ? ` · ${fmtDate(b.custom_start)} a ${fmtDate(b.custom_end)}`
                           : ''}
                       </span>
                       {result.alert && (
@@ -232,25 +246,32 @@ export default function BudgetsPage({ userId }: { userId: string }) {
                       </button>
                     </span>
                   </div>
-                  <div
-                    style={{
-                      height: 10,
-                      borderRadius: 5,
-                      background: '#e5e7eb',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: `${pct}%`,
-                        height: '100%',
-                        background: barColor(result.percent),
-                      }}
-                    />
+                  <div style={{ position: 'relative' }}>
+                    <div className="bar-track">
+                      <div
+                        className={`bar-fill ${result.percent >= 100 ? 'bar-fill-err' : result.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    {todayPos !== null && (
+                      <span
+                        aria-hidden="true"
+                        title="Hoy"
+                        style={{
+                          position: 'absolute',
+                          left: `${todayPos}%`,
+                          top: 0,
+                          bottom: 0,
+                          width: 2,
+                          transform: 'translateX(-50%)',
+                          background: 'var(--text)',
+                        }}
+                      />
+                    )}
                   </div>
                   <p className="muted small" style={{ margin: 0 }}>
                     Gastado {money(result.spent)} de {money(Number(b.limit_amount))} (
-                    {result.percent}%) · Restante {money(result.remaining)}
+                    <strong>{result.percent}%</strong>) · Restante {money(result.remaining)}
                   </p>
                 </div>
               )
@@ -264,14 +285,14 @@ export default function BudgetsPage({ userId }: { userId: string }) {
             <div className="chips">
               <button
                 type="button"
-                className={`chip ${scopeTab === 'categoria' ? 'chip-on' : ''}`}
+                className={`chip ${scopeTab === 'categoria' ? 'active' : ''}`}
                 onClick={() => setScopeTab('categoria')}
               >
                 Por categoría
               </button>
               <button
                 type="button"
-                className={`chip ${scopeTab === 'grupo' ? 'chip-on' : ''}`}
+                className={`chip ${scopeTab === 'grupo' ? 'active' : ''}`}
                 onClick={() => setScopeTab('grupo')}
               >
                 Por grupo

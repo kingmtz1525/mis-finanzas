@@ -130,27 +130,27 @@ export default function CalendarPage({ userId }: { userId: string }) {
                     textAlign: 'left',
                     borderRadius: 8,
                     border:
-                      selectedDay === day.day ? '2px solid var(--ok, #166534)' : '1px solid var(--bar-track, #e5e7eb)',
-                    background: 'var(--card, transparent)',
+                      selectedDay === day.day ? '2px solid var(--ok)' : '1px solid var(--border)',
+                    background: 'var(--surface)',
                     color: 'inherit',
                     cursor: 'pointer',
                   }}
                 >
                   <strong>{day.day}</strong>
                   {hasDue && (
-                    <div className="small" style={{ color: '#b45309' }}>
+                    <div className="small" style={{ color: 'var(--warn)' }}>
                       ● Vence
                     </div>
                   )}
                   {hasEvents && (
                     <>
                       {day.ingresos > 0 && (
-                        <div className="small" style={{ color: '#166534' }}>
+                        <div className="small amount-ok">
                           +{money(day.ingresos)}
                         </div>
                       )}
                       {day.gastos > 0 && (
-                        <div className="small" style={{ color: '#b91c1c' }}>
+                        <div className="small amount-err">
                           −{money(day.gastos)}
                         </div>
                       )}
@@ -162,9 +162,9 @@ export default function CalendarPage({ userId }: { userId: string }) {
           </div>
           {selected && (
             <div className="card">
-              <strong>
+              <h2 className="card-title" style={{ margin: 0 }}>
                 {selected.day} de {calendar.label}
-              </strong>
+              </h2>
               <p className="muted small" style={{ margin: '4px 0' }}>
                 Saldo proyectado al cierre del día: {money(selected.saldoProyectado)}
               </p>
@@ -173,21 +173,31 @@ export default function CalendarPage({ userId }: { userId: string }) {
               ) : (
                 <div className="list">
                   {selected.eventos.map((ev, i) => (
-                    <div key={i} className="list-row">
+                    <div key={i} className="list-row tx-row">
                       <span>
                         {ev.etiqueta}
                         <span className="muted small"> · {EVENT_LABEL[ev.tipo]}</span>
                       </span>
-                      <span>{money(ev.monto)}</span>
+                      <span
+                        className={
+                          ev.tipo === 'ingreso'
+                            ? 'amount-ok'
+                            : ev.tipo === 'gasto'
+                              ? 'amount-err'
+                              : 'amount'
+                        }
+                      >
+                        {money(ev.monto)}
+                      </span>
                     </div>
                   ))}
                   <div className="list-row">
                     <span className="muted small">Ingresos del día</span>
-                    <span>{money(selected.ingresos)}</span>
+                    <span className="amount-ok">{money(selected.ingresos)}</span>
                   </div>
                   <div className="list-row">
                     <span className="muted small">Gastos del día</span>
-                    <span>{money(selected.gastos)}</span>
+                    <span className="amount-err">{money(selected.gastos)}</span>
                   </div>
                 </div>
               )}

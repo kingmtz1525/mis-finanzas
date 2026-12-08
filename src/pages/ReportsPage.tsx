@@ -315,7 +315,9 @@ export default function ReportsPage({ userId }: { userId: string }) {
 
   return (
     <div className="page">
-      <h1 className="page-title">Informes</h1>
+      <div className="page-head">
+        <h1 className="page-title">Informes</h1>
+      </div>
 
       <div className="card">
         <div className="grid-2">
@@ -374,20 +376,29 @@ export default function ReportsPage({ userId }: { userId: string }) {
               Los archivos incluyen los datos del mes seleccionado y las series del
               rango elegido.
             </p>
-            <div className="stack">
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <Button onClick={exportCsv}>
                 Descargar CSV · {monthTxs.length} movimientos
               </Button>
-              <Button onClick={exportXlsx}>Descargar Excel (.xlsx)</Button>
-              <Button onClick={exportPdf}>Descargar PDF</Button>
+              <Button variant="ghost" onClick={exportXlsx}>
+                Descargar Excel (.xlsx)
+              </Button>
+              <Button variant="ghost" onClick={exportPdf}>
+                Descargar PDF
+              </Button>
             </div>
           </div>
 
           <div className="card hero-card">
             <span className="muted">Balance del mes · {monthLabel}</span>
-            <strong className="hero-amount">{money(totals.balance)}</strong>
+            <strong
+              className={`amount-hero ${totals.balance >= 0 ? 'amount-ok' : 'amount-err'}`}
+            >
+              {money(totals.balance)}
+            </strong>
             <span className="muted">
-              Ingresos {money(totals.ingresos)} · Gastos {money(totals.gastos)}
+              Ingresos <span className="amount-ok">{money(totals.ingresos)}</span> · Gastos{' '}
+              <span className="amount-err">{money(totals.gastos)}</span>
             </span>
           </div>
 
@@ -406,15 +417,15 @@ export default function ReportsPage({ userId }: { userId: string }) {
             <LineChart points={worth.map((p) => ({ label: p.label, value: p.neto }))} />
             <div className="kv">
               <span>Activos</span>
-              <strong>{money(balance.activos)}</strong>
+              <strong className="amount">{money(balance.activos)}</strong>
             </div>
             <div className="kv">
               <span>Pasivos</span>
-              <strong>{money(balance.pasivos)}</strong>
+              <strong className="amount">{money(balance.pasivos)}</strong>
             </div>
             <div className="kv">
               <span>Patrimonio neto</span>
-              <strong>{money(balance.neto)}</strong>
+              <strong className="amount">{money(balance.neto)}</strong>
             </div>
           </div>
 
@@ -425,7 +436,7 @@ export default function ReportsPage({ userId }: { userId: string }) {
                 {savings.map((s) => (
                   <li key={s.label} className="list-row">
                     <span>{s.label}</span>
-                    <strong>{money(s.ahorro)}</strong>
+                    <strong className="amount">{money(s.ahorro)}</strong>
                   </li>
                 ))}
               </ul>
@@ -449,7 +460,10 @@ export default function ReportsPage({ userId }: { userId: string }) {
                       </strong>
                     </div>
                     <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${Math.min(100, r.percent)}%` }} />
+                      <div
+                        className="bar-fill bar-fill-err"
+                        style={{ width: `${Math.min(100, r.percent)}%` }}
+                      />
                     </div>
                   </div>
                 ))}
@@ -462,20 +476,26 @@ export default function ReportsPage({ userId }: { userId: string }) {
             {income.length === 0 ? (
               <p className="muted">Sin ingresos en este mes.</p>
             ) : (
-              <ul className="list">
+              <div className="stack">
                 {income.map((r) => (
-                  <li key={r.categoryId ?? 'sin-categoria'} className="list-row">
-                    <span>
-                      {r.name}
-                      <span className="muted small">
-                        {' '}
-                        · {r.count} {r.count === 1 ? 'movimiento' : 'movimientos'} · {r.percent}%
+                  <div key={r.categoryId ?? 'sin-categoria'}>
+                    <div className="kv">
+                      <span>
+                        {r.name} · {r.count} {r.count === 1 ? 'movimiento' : 'movimientos'}
                       </span>
-                    </span>
-                    <strong>{money(r.total)}</strong>
-                  </li>
+                      <strong>
+                        {money(r.total)} · {r.percent}%
+                      </strong>
+                    </div>
+                    <div className="bar-track">
+                      <div
+                        className="bar-fill bar-fill-ok"
+                        style={{ width: `${Math.min(100, r.percent)}%` }}
+                      />
+                    </div>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </div>
 
@@ -497,7 +517,7 @@ export default function ReportsPage({ userId }: { userId: string }) {
                     </div>
                     <div className="bar-track">
                       <div
-                        className={`bar-fill ${r.percent >= 100 ? 'bar-fill-bad' : r.percent >= 80 ? 'bar-fill-warn' : ''}`}
+                        className={`bar-fill ${r.percent >= 100 ? 'bar-fill-err' : r.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
                         style={{ width: `${Math.min(100, r.percent)}%` }}
                       />
                     </div>
@@ -515,9 +535,9 @@ export default function ReportsPage({ userId }: { userId: string }) {
                 <li key={y.year} className="list-row">
                   <span>{y.year}</span>
                   <span className="row-end">
-                    <span className="muted small">+{money(y.ingresos)}</span>
-                    <span className="muted small">−{money(y.gastos)}</span>
-                    <strong>{money(y.balance)}</strong>
+                    <span className="small amount-ok">+{money(y.ingresos)}</span>
+                    <span className="small amount-err">−{money(y.gastos)}</span>
+                    <strong className="amount">{money(y.balance)}</strong>
                   </span>
                 </li>
               ))}
@@ -537,7 +557,7 @@ export default function ReportsPage({ userId }: { userId: string }) {
                       {r.comisiones > 0 && ` · comisiones ${money(r.comisiones)}`}
                     </span>
                   </span>
-                  <strong>{money(r.saldoFinal)}</strong>
+                  <strong className="amount">{money(r.saldoFinal)}</strong>
                 </li>
               ))}
             </ul>
@@ -556,8 +576,8 @@ export default function ReportsPage({ userId }: { userId: string }) {
                       <span className="muted small"> · {r.count} movimientos</span>
                     </span>
                     <span className="row-end">
-                      {r.ingresos > 0 && <span className="muted small">+{money(r.ingresos)}</span>}
-                      {r.gastos > 0 && <span className="muted small">−{money(r.gastos)}</span>}
+                      {r.ingresos > 0 && <span className="small amount-ok">+{money(r.ingresos)}</span>}
+                      {r.gastos > 0 && <span className="small amount-err">−{money(r.gastos)}</span>}
                     </span>
                   </li>
                 ))}
@@ -578,8 +598,8 @@ export default function ReportsPage({ userId }: { userId: string }) {
                       <span className="muted small"> · {r.count} movimientos</span>
                     </span>
                     <span className="row-end">
-                      {r.ingresos > 0 && <span className="muted small">+{money(r.ingresos)}</span>}
-                      {r.gastos > 0 && <span className="muted small">−{money(r.gastos)}</span>}
+                      {r.ingresos > 0 && <span className="small amount-ok">+{money(r.ingresos)}</span>}
+                      {r.gastos > 0 && <span className="small amount-err">−{money(r.gastos)}</span>}
                     </span>
                   </li>
                 ))}
@@ -601,7 +621,7 @@ export default function ReportsPage({ userId }: { userId: string }) {
                     </div>
                     <div className="bar-track">
                       <div
-                        className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-bad' : usage.percent >= 70 ? 'bar-fill-warn' : ''}`}
+                        className={`bar-fill ${usage.percent >= 90 ? 'bar-fill-err' : usage.percent >= 70 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
                         style={{ width: `${Math.min(100, usage.percent)}%` }}
                       />
                     </div>

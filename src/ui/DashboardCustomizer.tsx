@@ -93,7 +93,7 @@ export default function DashboardCustomizer({
         })}
       </ul>
       {error && <p className="bad">{error}</p>}
-      <div className="row-end" style={{ display: 'flex', gap: 8 }}>
+      <div className="row-end">
         <Button variant="ghost" onClick={() => setVisible([...DEFAULT_LAYOUT])}>
           Restablecer
         </Button>

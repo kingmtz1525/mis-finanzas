@@ -37,6 +37,14 @@ const TYPE_LABEL: Record<TxType, string> = {
   transferencia: 'Transferencia',
 }
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
+
 function freqText(r: RecurringRule): string {
   const base = FREQUENCY_LABEL[r.frequency]
   return r.interval > 1 ? `Cada ${r.interval} ${base.toLowerCase()}s` : base
@@ -279,17 +287,17 @@ export default function RecurringPage({ userId }: { userId: string }) {
       {!loading && !error && (
         <div className="stack">
           <div className="card">
-            <div className="kv">
-              <span>
+            <div className="stack">
+              <p className="muted" style={{ margin: 0 }}>
                 {dueCount === 0
                   ? 'Ninguna regla tiene movimientos pendientes hoy.'
                   : `${dueCount} regla${dueCount === 1 ? '' : 's'} con movimientos pendientes.`}
-              </span>
+              </p>
               <Button onClick={() => void generate()} busy={generating} disabled={dueCount === 0 || readOnly}>
                 Generar movimientos que tocan
               </Button>
+              {genResult && <p className="muted small" style={{ margin: 0 }}>{genResult}</p>}
             </div>
-            {genResult && <p className="muted small">{genResult}</p>}
           </div>
           {rules.length === 0 ? (
             <p className="muted">
@@ -307,7 +315,19 @@ export default function RecurringPage({ userId }: { userId: string }) {
                       {!r.is_active && <span className="muted small"> · Inactiva</span>}
                       <span className="muted small">
                         {' '}
-                        · {TYPE_LABEL[r.type]} · {money(Number(r.amount))} · {freqText(r)}
+                        · {TYPE_LABEL[r.type]} ·{' '}
+                        <span
+                          className={
+                            r.type === 'ingreso'
+                              ? 'amount-ok'
+                              : r.type === 'gasto'
+                                ? 'amount-err'
+                                : 'amount-transfer'
+                          }
+                        >
+                          {money(Number(r.amount))}
+                        </span>{' '}
+                        · {freqText(r)}
                       </span>
                     </span>
                     <span className="row-end">
@@ -330,10 +350,10 @@ export default function RecurringPage({ userId }: { userId: string }) {
                     {r.category_id
                       ? ` · ${categoryById.get(r.category_id)?.name ?? ''}`
                       : ''}
-                    {r.end_date ? ` · hasta ${r.end_date}` : ''}
+                    {r.end_date ? ` · hasta ${fmtDate(r.end_date)}` : ''}
                   </p>
                   <p className="muted small" style={{ margin: 0 }}>
-                    Próximas: {next.length > 0 ? next.join(', ') : 'sin más ocurrencias'}
+                    Próximas: {next.length > 0 ? next.map(fmtDate).join(', ') : 'sin más ocurrencias'}
                   </p>
                   {r.note && <p className="muted small" style={{ margin: 0 }}>{r.note}</p>}
                 </div>
@@ -480,7 +500,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
               </Field>
             )}
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>

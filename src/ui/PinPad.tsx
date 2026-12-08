@@ -1,17 +1,7 @@
 // Teclado numérico para el PIN de 4 dígitos (compartido por la pantalla de
 // desbloqueo y los ajustes de seguridad). Sin texto decorativo.
-import type { CSSProperties } from 'react'
-
-const KEY_STYLE: CSSProperties = {
-  height: 64,
-  fontSize: '1.5rem',
-  borderRadius: 12,
-  border: '1px solid var(--border, #d1d5db)',
-  background: 'var(--surface, #fff)',
-  color: 'inherit',
-  cursor: 'pointer',
-}
-
+// Estilos en index.css (.pinpad*), con las variables del sistema de diseño,
+// para que el teclado se adapte al tema claro, oscuro y AMOLED.
 export function PinPad({
   value,
   onChange,
@@ -36,44 +26,32 @@ export function PinPad({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', alignItems: 'center' }}>
+    <div className="pinpad">
       <div
-        style={{ display: 'flex', gap: '0.9rem' }}
+        className="pinpad-dots"
         role="status"
         aria-label={`${value.length} de 4 dígitos`}
       >
         {[0, 1, 2, 3].map((i) => (
           <span
             key={i}
-            style={{
-              width: 16,
-              height: 16,
-              borderRadius: '50%',
-              border: '2px solid var(--accent, #166534)',
-              background: i < value.length ? 'var(--accent, #166534)' : 'transparent',
-            }}
+            className={i < value.length ? 'pinpad-dot pinpad-dot-on' : 'pinpad-dot'}
           />
         ))}
       </div>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 84px)',
-          gap: '0.6rem',
-        }}
-      >
+      <div className="pinpad-grid">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <button key={d} type="button" style={KEY_STYLE} disabled={disabled} onClick={() => press(d)}>
+          <button key={d} type="button" className="pinpad-key" disabled={disabled} onClick={() => press(d)}>
             {d}
           </button>
         ))}
         <span />
-        <button type="button" style={KEY_STYLE} disabled={disabled} onClick={() => press('0')}>
+        <button type="button" className="pinpad-key" disabled={disabled} onClick={() => press('0')}>
           0
         </button>
         <button
           type="button"
-          style={KEY_STYLE}
+          className="pinpad-key"
           disabled={disabled || value.length === 0}
           onClick={backspace}
           aria-label="Borrar"

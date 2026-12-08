@@ -53,12 +53,17 @@ const NEXT_STATUS: Partial<Record<TxStatus, TxStatus>> = {
 const fmtDate = (iso: string) => {
   const d = new Date(iso)
   return new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   }).format(d)
+}
+
+const fmtDay = (iso: string) => {
+  const d = new Date(iso)
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
 const toLocalInput = (iso: string) => {
@@ -172,6 +177,24 @@ export default function TransactionsPage({ userId }: { userId: string }) {
       return true
     })
   }, [monthTxs, typeFilter, statusFilter, accountFilter, categoryFilter, search])
+
+  // Lista agrupada por día (más reciente primero, como ya venía ordenada).
+  const grouped = useMemo(() => {
+    const groups: { key: string; label: string; items: Tx[] }[] = []
+    const byKey = new Map<string, { key: string; label: string; items: Tx[] }>()
+    for (const t of visible) {
+      const d = new Date(t.occurred_at)
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+      let g = byKey.get(key)
+      if (!g) {
+        g = { key, label: fmtDay(t.occurred_at), items: [] }
+        byKey.set(key, g)
+        groups.push(g)
+      }
+      g.items.push(t)
+    }
+    return groups
+  }, [visible])
 
   function shiftMonth(delta: number) {
     const d = new Date(year, month + delta, 1)
@@ -415,7 +438,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
             <button
               key={t}
               type="button"
-              className={`chip ${typeFilter === t ? 'chip-on' : ''}`}
+              className={`chip ${typeFilter === t ? 'active' : ''}`}
               onClick={() => setTypeFilter(t)}
             >
               {t === 'todo' ? 'Todos' : TYPE_LABEL[t]}
@@ -464,15 +487,15 @@ export default function TransactionsPage({ userId }: { userId: string }) {
             <div className="grid-2">
               <div className="stat-card">
                 <span className="muted">Ingresos del mes</span>
-                <strong style={{ color: '#166534' }}>{money(totals.ingresos)}</strong>
+                <strong className="amount amount-ok">{money(totals.ingresos)}</strong>
               </div>
               <div className="stat-card">
                 <span className="muted">Gastos del mes</span>
-                <strong style={{ color: '#b91c1c' }}>{money(totals.gastos)}</strong>
+                <strong className="amount amount-err">{money(totals.gastos)}</strong>
               </div>
               <div className="stat-card">
                 <span className="muted">Balance del mes</span>
-                <strong>{money(totals.balance)}</strong>
+                <strong className="amount">{money(totals.balance)}</strong>
               </div>
             </div>
           </div>
@@ -480,12 +503,29 @@ export default function TransactionsPage({ userId }: { userId: string }) {
             {visible.length === 0 ? (
               <p className="muted">Aún no hay movimientos en este mes con estos filtros.</p>
             ) : (
-              <ul className="list">
-                {visible.map((t) => {
-                  const dest = t.dest_account_id ? accountById.get(t.dest_account_id) : undefined
-                  const next = NEXT_STATUS[t.status]
-                  return (
-                    <li key={t.id} className="list-row">
+              <>
+                {grouped.map((g) => (
+                <section key={g.key}>
+                  <h3 className="tx-group-date">{g.label}</h3>
+                  <ul className="list">
+                    {g.items.map((t) => {
+                      const dest = t.dest_account_id ? accountById.get(t.dest_account_id) : undefined
+                      const next = NEXT_STATUS[t.status]
+                      const cat = t.category_id ? categoryById.get(t.category_id) : undefined
+                      const icon =
+                        cat?.icon ||
+                        (t.type === 'ingreso' ? '+' : t.type === 'gasto' ? '−' : '⇄')
+                      const iconBg =
+                        cat?.color || (t.type === 'transferencia' ? 'var(--transfer)' : undefined)
+                      return (
+                        <li key={t.id} className="tx-row">
+                          <span
+                            className="tx-icon"
+                            style={iconBg ? { background: iconBg } : undefined}
+                            aria-hidden="true"
+                          >
+                            {icon}
+                          </span>
                       <span>
                         {concept(t)}
                         <span className="muted small">
@@ -499,14 +539,13 @@ export default function TransactionsPage({ userId }: { userId: string }) {
                       </span>
                       <span className="row-end">
                         <strong
-                          style={{
-                            color:
-                              t.type === 'ingreso'
-                                ? '#166534'
-                                : t.type === 'gasto'
-                                  ? '#b91c1c'
-                                  : undefined,
-                          }}
+                          className={
+                            t.type === 'ingreso'
+                              ? 'amount amount-ok'
+                              : t.type === 'gasto'
+                                ? 'amount amount-err'
+                                : 'amount amount-transfer'
+                          }
                         >
                           {t.type === 'ingreso' ? '+' : t.type === 'gasto' ? '−' : ''}
                           {money(Number(t.amount))}
@@ -548,10 +587,13 @@ export default function TransactionsPage({ userId }: { userId: string }) {
                           Borrar
                         </button>
                       </span>
-                    </li>
-                  )
-                })}
-              </ul>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              ))}
+              </>
             )}
           </div>
         </div>
@@ -564,7 +606,7 @@ export default function TransactionsPage({ userId }: { userId: string }) {
                 <button
                   key={t}
                   type="button"
-                  className={`chip ${formType === t ? 'chip-on' : ''}`}
+                  className={`chip ${formType === t ? 'active' : ''}`}
                   onClick={() => setFormType(t)}
                 >
                   {TYPE_LABEL[t]}

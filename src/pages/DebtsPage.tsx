@@ -5,6 +5,13 @@ import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
 export default function DebtsPage({
   userId,
   direction,
@@ -124,7 +131,11 @@ export default function DebtsPage({
         <div className="stack">
           <div className="card">
             <span className="muted">Pendiente por {direction === 'por_pagar' ? 'pagar' : 'cobrar'}</span>
-            <strong className="big">{money(totalPending)}</strong>
+            <strong
+              className={`amount-hero ${direction === 'por_pagar' ? 'amount-err' : 'amount-ok'}`}
+            >
+              {money(totalPending)}
+            </strong>
           </div>
           {debts.length === 0 ? (
             <p className="muted">Aún no hay deudas registradas.</p>
@@ -135,22 +146,32 @@ export default function DebtsPage({
                 const settled = isSettled(d.total, d.paid)
                 return (
                   <li key={d.id} className="card">
-                    <div className="kv">
-                      <strong>{d.person}</strong>
-                      {settled ? <span className="tag tag-ok">Saldada</span> : <span className="tag">Pendiente {money(left)}</span>}
-                    </div>
-                    <div className="kv muted small">
-                      <span>
-                        Total {money(Number(d.total))} · Abonado {money(Number(d.paid))}
-                        {d.due_date ? ` · Vence ${d.due_date}` : ''}
-                        {d.note ? ` · ${d.note}` : ''}
+                    <div className="tx-row" style={{ borderBottom: 'none', padding: 0 }}>
+                      <span className="tx-icon" aria-hidden="true">
+                        {d.person.charAt(0).toUpperCase()}
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <strong>{d.person}</strong>
+                        <span className="muted small">
+                          {' · '}Total {money(Number(d.total))} · Abonado{' '}
+                          {money(Number(d.paid))}
+                          {d.due_date ? ` · Vence ${fmtDate(d.due_date)}` : ''}
+                          {d.note ? ` · ${d.note}` : ''}
+                        </span>
+                      </span>
+                      <span className="row-end" style={{ marginLeft: 'auto' }}>
+                        {settled ? (
+                          <span className="tag tag-ok">Saldada</span>
+                        ) : (
+                          <span className="tag">Pendiente {money(left)}</span>
+                        )}
+                        {!settled && (
+                          <Button variant="ghost" disabled={readOnly} onClick={() => setPaying(d)}>
+                            Abonar
+                          </Button>
+                        )}
                       </span>
                     </div>
-                    {!settled && (
-                      <Button variant="ghost" disabled={readOnly} onClick={() => setPaying(d)}>
-                        Abonar
-                      </Button>
-                    )}
                   </li>
                 )
               })}
@@ -191,7 +212,7 @@ export default function DebtsPage({
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>
@@ -222,7 +243,7 @@ export default function DebtsPage({
               />
             </Field>
             {payError && <p className="bad">{payError}</p>}
-            <Button type="submit" busy={payBusy}>
+            <Button type="submit" busy={payBusy} className="btn-block">
               Guardar abono
             </Button>
           </form>

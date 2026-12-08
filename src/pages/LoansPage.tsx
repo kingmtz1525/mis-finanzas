@@ -5,6 +5,13 @@ import { money, parseMoney } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
 export default function LoansPage({
   userId,
   direction,
@@ -126,7 +133,11 @@ export default function LoansPage({
             <span className="muted">
               Pendiente por {direction === 'otorgado' ? 'cobrar' : 'pagar'}
             </span>
-            <strong className="big">{money(totalPending)}</strong>
+            <strong
+              className={`amount-hero ${direction === 'otorgado' ? 'amount-ok' : 'amount-err'}`}
+            >
+              {money(totalPending)}
+            </strong>
           </div>
           {loans.length === 0 ? (
             <p className="muted">Aún no hay préstamos registrados.</p>
@@ -137,22 +148,32 @@ export default function LoansPage({
                 const settled = isSettled(l.total, l.paid)
                 return (
                   <li key={l.id} className="card">
-                    <div className="kv">
-                      <strong>{l.person}</strong>
-                      {settled ? <span className="tag tag-ok">Saldado</span> : <span className="tag">Pendiente {money(left)}</span>}
-                    </div>
-                    <div className="kv muted small">
-                      <span>
-                        Total {money(Number(l.total))} · Abonado {money(Number(l.paid))}
-                        {l.due_date ? ` · Vence ${l.due_date}` : ''}
-                        {l.note ? ` · ${l.note}` : ''}
+                    <div className="tx-row" style={{ borderBottom: 'none', padding: 0 }}>
+                      <span className="tx-icon" aria-hidden="true">
+                        {l.person.charAt(0).toUpperCase()}
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <strong>{l.person}</strong>
+                        <span className="muted small">
+                          {' · '}Total {money(Number(l.total))} · Abonado{' '}
+                          {money(Number(l.paid))}
+                          {l.due_date ? ` · Vence ${fmtDate(l.due_date)}` : ''}
+                          {l.note ? ` · ${l.note}` : ''}
+                        </span>
+                      </span>
+                      <span className="row-end" style={{ marginLeft: 'auto' }}>
+                        {settled ? (
+                          <span className="tag tag-ok">Saldado</span>
+                        ) : (
+                          <span className="tag">Pendiente {money(left)}</span>
+                        )}
+                        {!settled && (
+                          <Button variant="ghost" disabled={readOnly} onClick={() => setPaying(l)}>
+                            Abonar
+                          </Button>
+                        )}
                       </span>
                     </div>
-                    {!settled && (
-                      <Button variant="ghost" disabled={readOnly} onClick={() => setPaying(l)}>
-                        Abonar
-                      </Button>
-                    )}
                   </li>
                 )
               })}
@@ -193,7 +214,7 @@ export default function LoansPage({
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>
@@ -224,7 +245,7 @@ export default function LoansPage({
               />
             </Field>
             {payError && <p className="bad">{payError}</p>}
-            <Button type="submit" busy={payBusy}>
+            <Button type="submit" busy={payBusy} className="btn-block">
               Guardar abono
             </Button>
           </form>

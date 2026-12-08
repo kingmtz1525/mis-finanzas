@@ -39,10 +39,33 @@ export default function LockPage({
 
   return (
     <div className="page" style={{ alignItems: 'center', paddingTop: '4rem' }}>
-      <h1 className="page-title">Desbloquear</h1>
-      <PinPad value={pin} onChange={setPin} disabled={busy} onComplete={submit} />
-      {busy && <p className="muted">Verificando…</p>}
-      {error && <p className="bad">{error}</p>}
+      <div
+        className="card"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '1rem',
+        }}
+      >
+        <h1 className="page-title" style={{ margin: 0 }}>
+          Desbloquear
+        </h1>
+        <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>
+          Escribe tu PIN de 4 dígitos para entrar.
+        </p>
+        <PinPad value={pin} onChange={setPin} disabled={busy} onComplete={submit} />
+        {busy && (
+          <p className="muted" style={{ margin: 0 }}>
+            Verificando…
+          </p>
+        )}
+        {error && (
+          <p className="bad" style={{ margin: 0 }}>
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

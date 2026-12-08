@@ -32,7 +32,11 @@ const TYPE_LABEL: Record<Tx['type'], string> = {
 }
 
 function fmtDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('es-MX')
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
 }
 
 export default function TripsPage({ userId }: { userId: string }) {
@@ -216,7 +220,7 @@ export default function TripsPage({ userId }: { userId: string }) {
           <>
             <div className="bar-track">
               <div
-                className={`bar-fill ${totals.percent >= 100 ? 'bar-fill-bad' : totals.percent >= 80 ? 'bar-fill-warn' : ''}`}
+                className={`bar-fill ${totals.percent >= 100 ? 'bar-fill-err' : totals.percent >= 80 ? 'bar-fill-warn' : 'bar-fill-ok'}`}
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -261,7 +265,7 @@ export default function TripsPage({ userId }: { userId: string }) {
               {active.map(tripCard)}
               {inactive.length > 0 && (
                 <>
-                  <h2 className="muted small">Inactivos</h2>
+                  <h2 className="section-title">Inactivos</h2>
                   {inactive.map(tripCard)}
                 </>
               )}
@@ -319,7 +323,7 @@ export default function TripsPage({ userId }: { userId: string }) {
                   entraron en los totales. Regístralo en Tipos de cambio.
                 </p>
               )}
-              <h3>Movimientos del viaje ({selectedTotals.txCount})</h3>
+              <h3 className="section-title">Movimientos del viaje ({selectedTotals.txCount})</h3>
               {selectedTxs.length === 0 ? (
                 <p className="muted">
                   Este viaje aún no tiene movimientos. Para asignar uno, edítalo
@@ -334,11 +338,19 @@ export default function TripsPage({ userId }: { userId: string }) {
                         {x.note ? ` · ${x.note}` : ''}
                         <span className="muted small">
                           {' '}
-                          · {new Date(x.occurred_at).toLocaleDateString('es-MX')}
+                          · {fmtDate(x.occurred_at)}
                           {x.status === 'pendiente' ? ' · pendiente (no cuenta)' : ''}
                         </span>
                       </span>
-                      <strong>
+                      <strong
+                        className={
+                          x.type === 'ingreso'
+                            ? 'amount-ok'
+                            : x.type === 'gasto'
+                              ? 'amount-err'
+                              : 'amount'
+                        }
+                      >
                         {x.type === 'transferencia'
                           ? x.transfer_fee > 0
                             ? `Comisión ${moneyIn(Number(x.transfer_fee), x.currency)}`
@@ -403,7 +415,7 @@ export default function TripsPage({ userId }: { userId: string }) {
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>

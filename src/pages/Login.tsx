@@ -48,7 +48,7 @@ export default function Login() {
             />
           </Field>
           {error && <p className="bad">{error}</p>}
-          <Button type="submit" busy={busy}>
+          <Button type="submit" busy={busy} className="btn-block">
             Entrar
           </Button>
         </form>

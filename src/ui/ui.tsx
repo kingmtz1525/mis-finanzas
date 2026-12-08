@@ -7,6 +7,7 @@ export function Button({
   variant = 'primary',
   disabled,
   busy,
+  className,
 }: {
   children: ReactNode
   onClick?: () => void
@@ -14,11 +15,12 @@ export function Button({
   variant?: 'primary' | 'ghost' | 'danger'
   disabled?: boolean
   busy?: boolean
+  className?: string
 }) {
   return (
     <button
       type={type}
-      className={`btn btn-${variant}`}
+      className={className ? `btn btn-${variant} ${className}` : `btn btn-${variant}`}
       onClick={onClick}
       disabled={disabled || busy}
     >

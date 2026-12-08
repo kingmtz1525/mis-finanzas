@@ -19,7 +19,7 @@ const TYPE_LABEL: Record<TxType, string> = {
 const fmtDate = (iso: string) => {
   const d = new Date(iso)
   return new Intl.DateTimeFormat('es-MX', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
@@ -157,7 +157,10 @@ export default function TrashPage({ userId }: { userId: string }) {
                   ? accountById.get(t.dest_account_id)
                   : undefined
                 return (
-                  <li key={t.id} className="list-row">
+                  <li key={t.id} className="list-row tx-row">
+                    <span className="tx-icon" aria-hidden="true">
+                      {t.type === 'ingreso' ? '+' : t.type === 'gasto' ? '−' : '⇄'}
+                    </span>
                     <span>
                       {concept(t)}
                       <span className="muted small">
@@ -169,14 +172,13 @@ export default function TrashPage({ userId }: { userId: string }) {
                     </span>
                     <span className="row-end">
                       <strong
-                        style={{
-                          color:
-                            t.type === 'ingreso'
-                              ? '#166534'
-                              : t.type === 'gasto'
-                                ? '#b91c1c'
-                                : undefined,
-                        }}
+                        className={
+                          t.type === 'ingreso'
+                            ? 'amount-ok'
+                            : t.type === 'gasto'
+                              ? 'amount-err'
+                              : 'amount-transfer'
+                        }
                       >
                         {t.type === 'ingreso' ? '+' : t.type === 'gasto' ? '−' : ''}
                         {money(Number(t.amount))}

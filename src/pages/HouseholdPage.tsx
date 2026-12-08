@@ -17,6 +17,13 @@ import {
 import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
 function roleLabel(role: HouseholdRole): string {
   return role === 'editar' ? 'Puede editar' : 'Solo puede ver'
 }
@@ -146,6 +153,7 @@ function HouseholdCard({
                   {isOwner && !memberIsOwner && m.status === 'activo' && (
                     <select
                       aria-label={`Rol de ${m.invited_email}`}
+                      style={{ width: 'auto' }}
                       value={m.role}
                       disabled={readOnly}
                       onChange={(e) => void changeRole(m, e.target.value as HouseholdRole)}
@@ -199,7 +207,7 @@ function HouseholdCard({
               </select>
             </Field>
             {inviteError && <p className="bad">{inviteError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Enviar invitación
             </Button>
           </form>
@@ -318,7 +326,7 @@ export default function HouseholdPage({ userId, userEmail }: { userId: string; u
       {!loading && !error && (
         <div className="stack">
           <section>
-            <h2 className="muted small">Invitaciones pendientes</h2>
+            <h2 className="section-title">Invitaciones pendientes</h2>
             {pending.length === 0 ? (
               <p className="muted">
                 No tienes invitaciones pendientes para {userEmail}.
@@ -334,7 +342,7 @@ export default function HouseholdPage({ userId, userEmail }: { userId: string; u
                     <div key={invite.id} className="list-row">
                       <span>
                         Invitación con rol «{roleLabel(invite.role)}»
-                        <span className="muted small"> · pendiente desde {new Date(invite.created_at).toLocaleDateString()}</span>
+                        <span className="muted small"> · pendiente desde {fmtDate(invite.created_at)}</span>
                       </span>
                     </div>
                   ))}
@@ -349,7 +357,7 @@ export default function HouseholdPage({ userId, userEmail }: { userId: string; u
           </section>
 
           <section>
-            <h2 className="muted small">Mis hogares</h2>
+            <h2 className="section-title">Mis hogares</h2>
             {households.length === 0 ? (
               <p className="muted">
                 Aún no perteneces a ningún hogar. Crea uno con «+ Hogar» e invita a tu
@@ -384,7 +392,7 @@ export default function HouseholdPage({ userId, userEmail }: { userId: string; u
               />
             </Field>
             {createError && <p className="bad">{createError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Crear hogar
             </Button>
           </form>

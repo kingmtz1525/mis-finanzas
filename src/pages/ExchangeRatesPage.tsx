@@ -2,10 +2,19 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { ExchangeRate } from '../lib/finance2'
 import { fetchExchangeRates, upsertExchangeRate } from '../lib/data2'
 import { currentRate, currenciesWithRates, latestRateDate } from '../lib/fx'
+import { money } from '../lib/money'
 import { Button, Field, Modal } from '../ui/ui'
 import { useReadOnly } from '../lib/readOnly'
 
 const KNOWN_CURRENCIES = ['USD', 'EUR', 'CAD', 'GBP']
+
+const fmtDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
+
 
 export default function ExchangeRatesPage() {
   const readOnly = useReadOnly()
@@ -95,7 +104,7 @@ export default function ExchangeRatesPage() {
         source: source.trim() || 'manual',
       })
       setShowForm(false)
-      setSaved(`Tipo de cambio guardado: 1 ${code} = $${value} MXN (${rateDate}).`)
+      setSaved(`Tipo de cambio guardado: 1 ${code} = ${money(value)} MXN (${fmtDate(rateDate)}).`)
       await load()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'No se pudo guardar')
@@ -137,8 +146,8 @@ export default function ExchangeRatesPage() {
                       <strong>1 {code}</strong>
                       <span className="muted small">
                         {' '}
-                        = ${vigente !== null ? vigente.toLocaleString('es-MX') : '—'} MXN
-                        {vigenteFecha ? ` · vigente desde ${vigenteFecha}` : ''}
+                        = {vigente !== null ? money(vigente) : '—'} MXN
+                        {vigenteFecha ? ` · vigente desde ${fmtDate(vigenteFecha)}` : ''}
                       </span>
                     </span>
                     <span className="row-end">
@@ -151,13 +160,13 @@ export default function ExchangeRatesPage() {
                     {list.slice(0, 5).map((r) => (
                       <li key={r.id} className="list-row">
                         <span>
-                          {r.rate_date}
+                          {fmtDate(r.rate_date)}
                           <span className="muted small">
                             {' '}
                             · {r.source ? `${r.source}` : 'manual'}
                           </span>
                         </span>
-                        <strong>${Number(r.rate).toLocaleString('es-MX')}</strong>
+                        <strong className="amount">{money(Number(r.rate))}</strong>
                       </li>
                     ))}
                   </ul>
@@ -221,7 +230,7 @@ export default function ExchangeRatesPage() {
               />
             </Field>
             {formError && <p className="bad">{formError}</p>}
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy} className="btn-block">
               Guardar
             </Button>
           </form>

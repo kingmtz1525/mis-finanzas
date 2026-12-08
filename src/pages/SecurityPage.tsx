@@ -236,11 +236,11 @@ export default function SecurityPage({ userId }: { userId: string }) {
       </div>
       {loading && <p className="muted">Cargando…</p>}
       {error && <p className="bad">{error}</p>}
-      {saved && <p>{saved}</p>}
+      {saved && <p style={{ color: 'var(--ok)' }}>{saved}</p>}
       {!loading && !error && (
         <div className="stack">
           <div className="card">
-            <strong>Estado actual</strong>
+            <h2 className="card-title" style={{ margin: 0 }}>Estado actual</h2>
             <p className="muted" style={{ margin: 0 }}>
               PIN: {pinActive ? 'Activado' : 'Desactivado'}
               {' · '}Bloqueo por inactividad: {timeoutLabel(currentTimeout)}
@@ -249,7 +249,7 @@ export default function SecurityPage({ userId }: { userId: string }) {
           </div>
 
           <div className="card">
-            <strong>PIN</strong>
+            <h2 className="card-title" style={{ margin: 0 }}>PIN</h2>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {!pinActive && <Button onClick={() => openMode('create')}>Crear PIN</Button>}
               {pinActive && (
@@ -285,7 +285,7 @@ export default function SecurityPage({ userId }: { userId: string }) {
           </div>
 
           <div className="card">
-            <strong>Bloqueo por inactividad</strong>
+            <h2 className="card-title" style={{ margin: 0 }}>Bloqueo por inactividad</h2>
             <p className="muted" style={{ margin: 0 }}>
               La app se bloquea sola después de este tiempo sin usarla.
               {pinActive
@@ -297,7 +297,7 @@ export default function SecurityPage({ userId }: { userId: string }) {
                 <button
                   key={opt.minutes}
                   type="button"
-                  className={`chip ${currentTimeout === opt.minutes ? 'chip-on' : ''}`}
+                  className={`chip ${currentTimeout === opt.minutes ? 'active' : ''}`}
                   disabled={busy || !pinActive}
                   onClick={() => void changeTimeout(opt.minutes)}
                 >
@@ -307,7 +307,7 @@ export default function SecurityPage({ userId }: { userId: string }) {
             </div>
           </div>
           <div className="card">
-            <strong>Modo solo lectura</strong>
+            <h2 className="card-title" style={{ margin: 0 }}>Modo solo lectura</h2>
             <p className="muted" style={{ margin: 0 }}>
               Cuando está activo no se puede crear, editar ni eliminar nada; todo sigue
               consultable. Para activarlo o desactivarlo con PIN configurado, pide el PIN
