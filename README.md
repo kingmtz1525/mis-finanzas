@@ -74,8 +74,18 @@ en el POS.
 La migración `supabase/migrations/0003_import_batches.sql` crea la tabla
 `finance_import_batches` (un renglón por importación: archivo, fecha,
 filas, importados, omitidos por duplicado y errores) con RLS de un solo
-usuario. **Pendiente de aplicar** (ver `supabase/MIGRACIONES.md`): sin
-ella, la importación funciona igual pero el historial no se guarda.
+usuario. **Aplicada 2026-12-07** (verificada por REST: 42501 = existe con
+RLS).
+
+La migración `supabase/migrations/0004_goals_settings.sql` crea
+`finance_savings_goals` (objetivos de ahorro: nombre, monto objetivo,
+fecha objetivo y cuenta ligada opcional) y `finance_user_settings`
+(ajustes de seguridad: hash SHA-256 con sal del PIN — nunca en texto
+claro — y minutos de bloqueo por inactividad), y agrega la columna
+`transfer_fee` a `finance_recurring_rules` (comisión de transferencias
+recurrentes). Todo con RLS de un solo usuario. **Pendiente de aplicar**
+(ver `supabase/MIGRACIONES.md`): sin ella, los objetivos y el PIN dan
+error de tabla inexistente; la app sigue funcionando sin ellos.
 
 ## Desarrollo
 

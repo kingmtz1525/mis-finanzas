@@ -61,9 +61,17 @@ Estado (diciembre 2026):
   anon, como corresponde al revoke); 404 PGRST205 = la tabla no existe.
   Verificado 2026-12-07: las 12 tablas devuelven 42501.
 
-- `0003_import_batches.sql` — PENDIENTE de aplicar: crea
-  `finance_import_batches` (un renglón por importación completada:
-  nombre del archivo, fecha, filas totales, importados, omitidos por
-  duplicado y errores), con RLS de un solo usuario
+- `0003_import_batches.sql` — Aplicada 2026-12-07 (verificada por REST:
+  42501): crea `finance_import_batches` (un renglón por importación
+  completada: nombre del archivo, fecha, filas totales, importados,
+  omitidos por duplicado y errores), con RLS de un solo usuario
   (`auth.uid() = user_id`). Sin datos de ejemplo: solo estructura.
-  Verificación por REST: 42501 = existe con RLS; 404 PGRST205 = no existe.
+
+- `0004_goals_settings.sql` — PENDIENTE de aplicar: crea
+  `finance_savings_goals` (objetivos de ahorro) y
+  `finance_user_settings` (hash SHA-256 con sal del PIN y bloqueo por
+  inactividad), y agrega `transfer_fee` a `finance_recurring_rules`,
+  todo con RLS de un solo usuario (`auth.uid() = user_id`). Sin datos
+  de ejemplo: solo estructura. Verificación por REST: 42501 = existe
+  con RLS; 404 PGRST205 = no existe. Sin ella, objetivos y PIN dan
+  error de tabla inexistente; el resto de la app sigue funcionando.

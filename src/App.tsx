@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import Login from './pages/Login'
@@ -15,6 +15,13 @@ import ReportsPage from './pages/ReportsPage'
 import ImportPage from './pages/ImportPage'
 import RecurringPage from './pages/RecurringPage'
 import ExchangeRatesPage from './pages/ExchangeRatesPage'
+import GoalsPage from './pages/GoalsPage'
+import CalendarPage from './pages/CalendarPage'
+import AssistantPage from './pages/AssistantPage'
+import LockPage from './pages/LockPage'
+import SecurityPage from './pages/SecurityPage'
+import { getSettings, hasPin } from './lib/pin'
+import { useAutoLock } from './lib/useAutoLock'
 import { Modal } from './ui/ui'
 
 type Theme = 'claro' | 'oscuro' | 'amoled'
@@ -47,6 +54,10 @@ const MORE_LINKS = [
   { to: '/importar', label: 'Importar movimientos' },
   { to: '/recurrentes', label: 'Movimientos recurrentes' },
   { to: '/tipos-cambio', label: 'Tipos de cambio' },
+  { to: '/asistente', label: 'Asistente financiero' },
+  { to: '/objetivos', label: 'Objetivos de ahorro' },
+  { to: '/calendario', label: 'Calendario financiero' },
+  { to: '/seguridad', label: 'Seguridad y PIN' },
   { to: '/ingresos', label: 'Ingresos' },
   { to: '/egresos', label: 'Egresos' },
   { to: '/deudas-por-pagar', label: 'Deudas por pagar' },
@@ -59,12 +70,44 @@ function Shell({ session }: { session: Session }) {
   const userId = session.user.id
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [showMore, setShowMore] = useState(false)
+  // Bloqueo por PIN (Fase 3): solo vive en memoria de React; al abrir la app
+  // con PIN configurado, se pide desbloquear. Sin tabla de ajustes aún
+  // (migración 0004 sin aplicar), getSettings falla y se sigue sin PIN.
+  const [locked, setLocked] = useState(false)
+  const [pinEnabled, setPinEnabled] = useState(false)
+  const [lockTimeout, setLockTimeout] = useState(5)
+  const location = useLocation()
+  const didInitialCheck = useRef(false)
+
+  useEffect(() => {
+    let alive = true
+    getSettings(userId)
+      .then((s) => {
+        if (!alive) return
+        setPinEnabled(hasPin(s))
+        setLockTimeout(s?.lock_timeout_minutes ?? 5)
+        if (!didInitialCheck.current) {
+          didInitialCheck.current = true
+          if (hasPin(s)) setLocked(true)
+        }
+      })
+      .catch(() => {
+        /* sin ajustes: sin PIN */
+      })
+    return () => {
+      alive = false
+    }
+  }, [userId, location.pathname])
+
+  useAutoLock(pinEnabled ? lockTimeout : 0, locked, () => setLocked(true))
 
   useEffect(() => {
     if (theme === 'claro') document.documentElement.removeAttribute('data-theme')
     else document.documentElement.setAttribute('data-theme', theme)
     localStorage.setItem('mf.theme', theme)
   }, [theme])
+
+  if (locked) return <LockPage userId={userId} onUnlock={() => setLocked(false)} />
 
   const cycleTheme = () => {
     setTheme((t) => THEMES[(THEMES.indexOf(t) + 1) % THEMES.length])
@@ -94,6 +137,10 @@ function Shell({ session }: { session: Session }) {
           <Route path="/importar" element={<ImportPage userId={userId} />} />
           <Route path="/recurrentes" element={<RecurringPage userId={userId} />} />
           <Route path="/tipos-cambio" element={<ExchangeRatesPage />} />
+          <Route path="/objetivos" element={<GoalsPage userId={userId} />} />
+          <Route path="/calendario" element={<CalendarPage userId={userId} />} />
+          <Route path="/asistente" element={<AssistantPage userId={userId} />} />
+          <Route path="/seguridad" element={<SecurityPage userId={userId} />} />
           <Route path="/ingresos" element={<EntriesPage userId={userId} kind="ingreso" />} />
           <Route path="/egresos" element={<EntriesPage userId={userId} kind="egreso" />} />
           <Route

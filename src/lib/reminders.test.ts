@@ -60,6 +60,7 @@ function rule(partial: Partial<RecurringRule>): RecurringRule {
     end_date: null,
     is_active: true,
     note: '',
+    transfer_fee: 0,
     ...partial,
   }
 }

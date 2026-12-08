@@ -54,6 +54,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
   const [accountId, setAccountId] = useState('')
   const [destAccountId, setDestAccountId] = useState('')
   const [amount, setAmount] = useState('')
+  const [transferFee, setTransferFee] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [frequency, setFrequency] = useState<RecurringFrequency>('mensual')
   const [interval, setInterval] = useState('1')
@@ -115,6 +116,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
     setAccountId(accounts[0]?.id ?? '')
     setDestAccountId('')
     setAmount('')
+    setTransferFee('')
     setCategoryId('')
     setFrequency('mensual')
     setInterval('1')
@@ -133,6 +135,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
     setAccountId(r.account_id)
     setDestAccountId(r.dest_account_id ?? '')
     setAmount(String(Number(r.amount)))
+    setTransferFee(Number(r.transfer_fee ?? 0) > 0 ? String(Number(r.transfer_fee)) : '')
     setCategoryId(r.category_id ?? '')
     setFrequency(r.frequency)
     setInterval(String(r.interval))
@@ -170,6 +173,14 @@ export default function RecurringPage({ userId }: { userId: string }) {
         return
       }
     }
+    const feeValue =
+      type === 'transferencia' && transferFee.trim() !== ''
+        ? parseMoney(transferFee)
+        : 0
+    if (feeValue === null || feeValue < 0) {
+      setFormError('La comisión debe ser 0 o mayor.')
+      return
+    }
     const n = Number(interval)
     if (!Number.isInteger(n) || n < 1) {
       setFormError('El intervalo debe ser un número entero mayor a 0.')
@@ -192,6 +203,7 @@ export default function RecurringPage({ userId }: { userId: string }) {
         accountId,
         destAccountId: type === 'transferencia' ? destAccountId : null,
         amount: value,
+        transferFee: feeValue ?? 0,
         categoryId: categoryId || null,
         frequency,
         interval: n,
@@ -310,6 +322,9 @@ export default function RecurringPage({ userId }: { userId: string }) {
                     {r.type === 'transferencia' && r.dest_account_id
                       ? ` → ${accountLabel(r.dest_account_id)}`
                       : ''}
+                    {r.type === 'transferencia' && Number(r.transfer_fee ?? 0) > 0
+                      ? ` · comisión ${money(Number(r.transfer_fee))}`
+                      : ''}
                     {r.category_id
                       ? ` · ${categoryById.get(r.category_id)?.name ?? ''}`
                       : ''}
@@ -377,6 +392,16 @@ export default function RecurringPage({ userId }: { userId: string }) {
                 </Field>
               )}
             </div>
+            {type === 'transferencia' && (
+              <Field label="Comisión $ (opcional)">
+                <input
+                  inputMode="decimal"
+                  value={transferFee}
+                  onChange={(e) => setTransferFee(e.target.value)}
+                  placeholder="0.00"
+                />
+              </Field>
+            )}
             <div className="grid-2">
               <Field label="Monto $">
                 <input

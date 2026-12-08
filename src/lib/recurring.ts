@@ -212,7 +212,7 @@ export async function generateDueTransactions(
         note,
         payeeId: rule.payee_id,
         status: 'confirmado',
-        transferFee: 0,
+        transferFee: rule.type === 'transferencia' ? Number(rule.transfer_fee ?? 0) : 0,
         isRecurring: true,
         recurringRuleId: rule.id,
       }

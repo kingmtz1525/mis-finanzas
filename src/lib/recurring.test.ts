@@ -27,6 +27,7 @@ function rule(partial: Partial<RecurringRule>): RecurringRule {
     end_date: null,
     is_active: true,
     note: '',
+    transfer_fee: 0,
     ...partial,
   }
 }
@@ -185,6 +186,40 @@ describe('generateDueTransactions', () => {
     expect(d.created).toHaveLength(1)
     expect(d.created[0].isRecurring).toBe(true)
     expect(d.created[0].recurringRuleId).toBe('r1')
+  })
+
+  it('la transferencia recurrente lleva la comisión de la regla', async () => {
+    const d = deps()
+    const rules = [
+      rule({
+        id: 'r1',
+        type: 'transferencia',
+        account_id: 'a1',
+        dest_account_id: 'a2',
+        next_date: '2026-12-01',
+        transfer_fee: 15,
+      }),
+    ]
+    const res = await generateDueTransactions(rules, '2026-12-07', d)
+    expect(res.total).toBe(1)
+    expect(d.created).toHaveLength(1)
+    expect(d.created[0].transferFee).toBe(15)
+  })
+
+  it('la transferencia recurrente sin comisión genera con comisión 0', async () => {
+    const d = deps()
+    const rules = [
+      rule({
+        id: 'r1',
+        type: 'transferencia',
+        account_id: 'a1',
+        dest_account_id: 'a2',
+        next_date: '2026-12-01',
+      }),
+    ]
+    await generateDueTransactions(rules, '2026-12-07', d)
+    expect(d.created).toHaveLength(1)
+    expect(d.created[0].transferFee).toBe(0)
   })
 
   it('no duplica: una segunda generación el mismo día no crea nada', async () => {

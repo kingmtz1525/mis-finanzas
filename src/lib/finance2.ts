@@ -190,6 +190,7 @@ export interface RecurringRule {
   end_date: string | null
   is_active: boolean
   note: string
+  transfer_fee: number
 }
 
 export interface ExchangeRate {

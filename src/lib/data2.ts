@@ -812,6 +812,7 @@ export async function createRecurringRule(input: {
   nextDate: string
   endDate?: string | null
   note?: string
+  transferFee?: number
 }): Promise<RecurringRule> {
   const { data, error } = await supabase
     .from('finance_recurring_rules')
@@ -829,6 +830,7 @@ export async function createRecurringRule(input: {
       next_date: input.nextDate,
       end_date: input.endDate ?? null,
       note: (input.note ?? '').trim(),
+      transfer_fee: round2(input.transferFee ?? 0),
     })
     .select()
     .single()
@@ -852,6 +854,7 @@ export async function updateRecurringRule(
     endDate?: string | null
     is_active?: boolean
     note?: string
+    transferFee?: number
   },
 ): Promise<void> {
   const row: Record<string, unknown> = {}
@@ -868,6 +871,7 @@ export async function updateRecurringRule(
   if (patch.endDate !== undefined) row.end_date = patch.endDate
   if (patch.is_active !== undefined) row.is_active = patch.is_active
   if (patch.note !== undefined) row.note = patch.note.trim()
+  if (patch.transferFee !== undefined) row.transfer_fee = round2(patch.transferFee)
   const { error } = await supabase.from('finance_recurring_rules').update(row).eq('id', id)
   if (error) throw err(error)
 }
