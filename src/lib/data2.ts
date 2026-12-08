@@ -173,6 +173,36 @@ export async function fetchAllSplits(userId: string): Promise<TxSplit[]> {
   return out
 }
 
+/** Relación movimiento ↔ etiqueta (tabla finance_transaction_tags). */
+export interface TxTag {
+  transaction_id: string
+  tag_id: string
+}
+
+/** Todas las relaciones movimiento ↔ etiqueta del usuario (mismo patrón
+ *  en dos pasos que fetchAllSplits). */
+export async function fetchAllTransactionTags(userId: string): Promise<TxTag[]> {
+  const { data: txRows, error: txError } = await supabase
+    .from('finance_transactions')
+    .select('id')
+    .eq('user_id', userId)
+    .limit(1000)
+  if (txError) throw err(txError)
+  const ids = (txRows ?? []).map((r) => r.id as string)
+  if (ids.length === 0) return []
+  const out: TxTag[] = []
+  for (let i = 0; i < ids.length; i += 500) {
+    const batch = ids.slice(i, i + 500)
+    const { data, error } = await supabase
+      .from('finance_transaction_tags')
+      .select('transaction_id, tag_id')
+      .in('transaction_id', batch)
+    if (error) throw err(error)
+    out.push(...((data ?? []) as TxTag[]))
+  }
+  return out
+}
+
 export interface CreateTransactionInput {
   userId: string
   type: TxType
@@ -188,6 +218,8 @@ export interface CreateTransactionInput {
   status?: TxStatus
   attachmentRef?: string | null
   transferFee?: number
+  isRecurring?: boolean
+  recurringRuleId?: string | null
 }
 
 export interface SplitInput {
@@ -227,6 +259,8 @@ export async function createTransaction(
       status: input.status ?? 'confirmado',
       attachment_ref: input.attachmentRef ?? null,
       transfer_fee: round2(input.transferFee ?? 0),
+      is_recurring: input.isRecurring ?? false,
+      recurring_rule_id: input.recurringRuleId ?? null,
     })
     .select()
     .single()
@@ -261,6 +295,8 @@ export async function updateTransaction(
     status: TxStatus
     attachmentRef: string | null
     transferFee: number
+    isRecurring?: boolean
+    recurringRuleId?: string | null
   }>,
   splits?: SplitInput[] | null,
 ): Promise<void> {
@@ -278,6 +314,8 @@ export async function updateTransaction(
   if (patch.status !== undefined) row.status = patch.status
   if (patch.attachmentRef !== undefined) row.attachment_ref = patch.attachmentRef
   if (patch.transferFee !== undefined) row.transfer_fee = round2(patch.transferFee)
+  if (patch.isRecurring !== undefined) row.is_recurring = patch.isRecurring
+  if (patch.recurringRuleId !== undefined) row.recurring_rule_id = patch.recurringRuleId
 
   if (splits !== undefined && splits !== null) {
     let amount = patch.amount

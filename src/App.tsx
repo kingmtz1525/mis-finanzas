@@ -11,6 +11,10 @@ import AccountsPage from './pages/AccountsPage'
 import TransactionsPage from './pages/TransactionsPage'
 import BudgetsPage from './pages/BudgetsPage'
 import CreditCardsPage from './pages/CreditCardsPage'
+import ReportsPage from './pages/ReportsPage'
+import ImportPage from './pages/ImportPage'
+import RecurringPage from './pages/RecurringPage'
+import ExchangeRatesPage from './pages/ExchangeRatesPage'
 import { Modal } from './ui/ui'
 
 type Theme = 'claro' | 'oscuro' | 'amoled'
@@ -36,9 +40,13 @@ const TABS = [
   { to: '/cuentas', label: 'Cuentas', icon: '▣' },
   { to: '/presupuestos', label: 'Presupuestos', icon: '▦' },
   { to: '/tarjetas', label: 'Tarjetas', icon: '▭' },
+  { to: '/informes', label: 'Informes', icon: '▧' },
 ]
 
 const MORE_LINKS = [
+  { to: '/importar', label: 'Importar movimientos' },
+  { to: '/recurrentes', label: 'Movimientos recurrentes' },
+  { to: '/tipos-cambio', label: 'Tipos de cambio' },
   { to: '/ingresos', label: 'Ingresos' },
   { to: '/egresos', label: 'Egresos' },
   { to: '/deudas-por-pagar', label: 'Deudas por pagar' },
@@ -82,6 +90,10 @@ function Shell({ session }: { session: Session }) {
           <Route path="/cuentas" element={<AccountsPage userId={userId} />} />
           <Route path="/presupuestos" element={<BudgetsPage userId={userId} />} />
           <Route path="/tarjetas" element={<CreditCardsPage userId={userId} />} />
+          <Route path="/informes" element={<ReportsPage userId={userId} />} />
+          <Route path="/importar" element={<ImportPage userId={userId} />} />
+          <Route path="/recurrentes" element={<RecurringPage userId={userId} />} />
+          <Route path="/tipos-cambio" element={<ExchangeRatesPage />} />
           <Route path="/ingresos" element={<EntriesPage userId={userId} kind="ingreso" />} />
           <Route path="/egresos" element={<EntriesPage userId={userId} kind="egreso" />} />
           <Route

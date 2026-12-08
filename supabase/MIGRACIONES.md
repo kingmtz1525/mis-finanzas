@@ -29,7 +29,7 @@ Estado (diciembre 2026):
   `finance_debt_payments` actualice `paid` en la deuda (trigger
   `finance_debt_payments_sync`).
 
-- `0002_accounts_transactions.sql` — PENDIENTE de aplicar: crea 12 tablas
+- `0002_accounts_transactions.sql` — APLICADA 2026-12-07 ~18:15 CST: crea 12 tablas
   de cuentas y movimientos, todas con prefijo `finance_`:
   `finance_accounts` (cuentas: efectivo, banco, ahorro, débito, crédito,
   inversión, activo, préstamo, hipoteca, deuda, por_cobrar),
@@ -59,3 +59,11 @@ Estado (diciembre 2026):
   (categorías de productos); usar ese nombre chocaría con ella.
   Verificación por REST: 42501 = la tabla existe con RLS (sin permiso
   anon, como corresponde al revoke); 404 PGRST205 = la tabla no existe.
+  Verificado 2026-12-07: las 12 tablas devuelven 42501.
+
+- `0003_import_batches.sql` — PENDIENTE de aplicar: crea
+  `finance_import_batches` (un renglón por importación completada:
+  nombre del archivo, fecha, filas totales, importados, omitidos por
+  duplicado y errores), con RLS de un solo usuario
+  (`auth.uid() = user_id`). Sin datos de ejemplo: solo estructura.
+  Verificación por REST: 42501 = existe con RLS; 404 PGRST205 = no existe.

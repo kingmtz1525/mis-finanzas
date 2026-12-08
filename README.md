@@ -35,6 +35,24 @@ se registran a mano.
   `paid` por trigger; saldada cuando `paid >= total`).
 - PWA instalable (manifest "MIS FINANZAS"), todo gratis.
 
+## Estado (Fase 2, 2026-12-07)
+
+- Informes: gastos e ingresos por categoría, flujo de efectivo mensual,
+  balance general personal, patrimonio neto y su evolución, evolución de
+  ahorros, presupuesto contra gasto real, comparativas mensuales y anuales,
+  informes por cuenta, etiqueta y beneficiario. Gráficas SVG y exportación
+  real a CSV, Excel (.xlsx) y PDF.
+- Importar: movimientos desde CSV (mapeo de columnas con vista previa,
+  errores por fila con motivo, detección de duplicados por fecha+monto+cuenta
+  con opción de omitirlos) y desde QIF; historial de importaciones.
+- Multidivisa: cuentas en USD y EUR además de MXN; tipos de cambio
+  capturados a mano con historial por fecha; totales convertidos a MXN con el
+  tipo vigente; cada movimiento guarda su tipo de cambio histórico.
+- Recurrentes y recordatorios: reglas recurrentes (diario, semanal,
+  quincenal, mensual, anual) con generación de los movimientos que tocan, y
+  sección Recordatorios en el tablero (vencimientos de tarjetas, recurrentes
+  próximos, presupuestos cerca del límite, deudas y préstamos próximos).
+
 ## Base de datos
 
 La migración `supabase/migrations/0001_finance_tables.sql` crea las 5
@@ -47,12 +65,17 @@ tablas nuevas (`finance_accounts`, `finance_transactions`,
 `finance_transaction_splits`, `finance_categories`, `finance_budgets`,
 `finance_credit_cards`, `finance_installments`, `finance_tags`,
 `finance_transaction_tags`, `finance_payees`, `finance_recurring_rules`,
-`finance_exchange_rates`) con el mismo patrón RLS. **Pendiente de aplicar**
-(ver `supabase/MIGRACIONES.md`): sin ella, la app muestra un aviso en el
-tablero y las secciones nuevas no cargan, pero el resto sigue funcionando.
+`finance_exchange_rates`) con el mismo patrón RLS. **Aplicada 2026-12-07**
+(verificada por REST: 42501 = existen con RLS).
 No toca ninguna tabla del POS ni las tablas de la 0001. La tabla de
 categorías se llama `finance_categories` porque `public.categories` ya existe
 en el POS.
+
+La migración `supabase/migrations/0003_import_batches.sql` crea la tabla
+`finance_import_batches` (un renglón por importación: archivo, fecha,
+filas, importados, omitidos por duplicado y errores) con RLS de un solo
+usuario. **Pendiente de aplicar** (ver `supabase/MIGRACIONES.md`): sin
+ella, la importación funciona igual pero el historial no se guarda.
 
 ## Desarrollo
 
@@ -64,18 +87,3 @@ npm test               # Vitest
 npm run build          # tsc + vite build
 npm run lint           # ESLint
 ```
-
-## Base de datos
-
-La migración `supabase/migrations/0001_finance_tables.sql` crea las 5
-tablas propias (`finance_entries`, `finance_debts`, `finance_debt_payments`,
-`finance_loans`, `finance_loan_payments`) con RLS de un solo usuario.
-**Está pendiente de aplicar** en el proyecto de Supabase (ver
-`supabase/MIGRACIONES.md`): sin ella, la app muestra el error de conexión
-al abrir cualquier sección. No toca ninguna tabla del POS.
-
-## Publicación (pendiente)
-
-- Crear el repo `kingmtz1525/mis-finanzas` en GitHub (público, como el POS)
-  y publicar el andamio.
-- Conectar Cloudflare Pages al repo para el despliegue automático.

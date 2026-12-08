@@ -15,9 +15,11 @@ import {
   type Category,
   type CreditCard,
   type Installment,
+  type RecurringRule,
   type Tx,
   type TxSplit,
 } from '../lib/finance2'
+import { buildReminders } from '../lib/reminders'
 import { fetchDebts, fetchLoans, fetchManualEntries, fetchPosTotals } from '../lib/data'
 import {
   fetchAccounts,
@@ -26,6 +28,7 @@ import {
   fetchCategories,
   fetchCreditCards,
   fetchInstallments,
+  fetchRecurringRules,
   fetchTransactions,
 } from '../lib/data2'
 import { money } from '../lib/money'
@@ -38,6 +41,7 @@ interface NewData {
   budgets: Budget[]
   cards: (CreditCard & { account: Account })[]
   installments: Installment[]
+  rules: RecurringRule[]
 }
 
 const NOW = () => new Date()
@@ -132,7 +136,7 @@ export default function Home({ userId }: { userId: string }) {
       // tablas de la migración 0002 aún no existen, se muestra un aviso y el
       // resto del tablero sigue funcionando.
       try {
-        const [accounts, txs, splits, categories, budgets, cards, installments] =
+        const [accounts, txs, splits, categories, budgets, cards, installments, rules] =
           await Promise.all([
             fetchAccounts(userId),
             fetchTransactions(userId),
@@ -141,9 +145,10 @@ export default function Home({ userId }: { userId: string }) {
             fetchBudgets(userId),
             fetchCreditCards(userId),
             fetchInstallments(userId),
+            fetchRecurringRules(userId),
           ])
         if (!alive) return
-        setData({ accounts, txs, splits, categories, budgets, cards, installments })
+        setData({ accounts, txs, splits, categories, budgets, cards, installments, rules })
       } catch (e) {
         if (alive) {
           setDataError(e instanceof Error ? e.message : 'No se pudieron cargar las cuentas')
@@ -223,6 +228,22 @@ export default function Home({ userId }: { userId: string }) {
       usage: creditCardUsage(card, balances[card.account_id] ?? 0),
     }))
   }, [data, balances])
+
+  const reminders = useMemo(() => {
+    if (!data) return []
+    return buildReminders({
+      cards: data.cards,
+      accounts: data.accounts,
+      txs: data.txs,
+      rules: data.rules,
+      budgets: data.budgets,
+      splits: data.splits,
+      categories: data.categories,
+      debts: debtsLoans.debts,
+      loans: debtsLoans.loans,
+      ref: now,
+    })
+  }, [data, debtsLoans, now])
 
   const budgetName = (b: Budget) => {
     if (b.category_id) {
@@ -363,6 +384,34 @@ export default function Home({ userId }: { userId: string }) {
                       </span>
                     </span>
                     <strong>{money(u.amount)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>Recordatorios · próximos 7 días</h2>
+            {reminders.length === 0 ? (
+              <p className="muted">Sin vencimientos ni avisos próximos.</p>
+            ) : (
+              <ul className="list">
+                {reminders.map((r) => (
+                  <li
+                    key={`${r.kind}-${r.label}-${r.due.toISOString()}`}
+                    className="list-row"
+                  >
+                    <span>
+                      {r.label}
+                      <span className="muted small">
+                        {' '}
+                        · vence {r.due.toLocaleDateString('es-MX')}
+                      </span>
+                      {r.severity === 'alta' && (
+                        <span className="bad small"> ¡Urgente!</span>
+                      )}
+                    </span>
+                    {r.amount !== undefined && <strong>{money(r.amount)}</strong>}
                   </li>
                 ))}
               </ul>
