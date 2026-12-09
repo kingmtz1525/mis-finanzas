@@ -117,6 +117,22 @@ export default function DebtsPage({
     }
   }
 
+  // Restante en vivo mientras se captura el abono (solo si el monto es válido).
+  function remainingAfterLine() {
+    if (!paying) return null
+    const value = parseMoney(payAmount)
+    const left = pending(paying.total, paying.paid)
+    if (value === null || value <= 0 || value > left) return null
+    const after = pending(paying.total, paying.paid + value)
+    const pct =
+      Number(paying.total) > 0 ? Math.round((after / Number(paying.total)) * 100) : 0
+    return (
+      <p className="muted small" style={{ margin: 0 }}>
+        Después de este abono quedarán <strong>{money(after)}</strong> ({pct}% del total).
+      </p>
+    )
+  }
+
   const totalPending = debts.reduce((s, d) => s + pending(d.total, d.paid), 0)
 
   return (
@@ -144,6 +160,12 @@ export default function DebtsPage({
               {debts.map((d) => {
                 const left = pending(d.total, d.paid)
                 const settled = isSettled(d.total, d.paid)
+                const totalNum = Number(d.total)
+                const paidPct =
+                  totalNum > 0
+                    ? Math.min(100, Math.max(0, Math.round((Number(d.paid) / totalNum) * 100)))
+                    : 0
+                const leftPct = 100 - paidPct
                 return (
                   <li key={d.id} className="card">
                     <div className="tx-row" style={{ borderBottom: 'none', padding: 0 }}>
@@ -172,6 +194,14 @@ export default function DebtsPage({
                         )}
                       </span>
                     </div>
+                    <div className="bar-track" style={{ marginTop: 12 }}>
+                      <div className="bar-fill bar-fill-accent" style={{ width: `${paidPct}%` }} />
+                    </div>
+                    <p className="muted small" style={{ margin: '6px 0 0' }}>
+                      {settled
+                        ? 'Pagado 100% · Saldada'
+                        : `Pagado ${paidPct}% · Queda ${leftPct}% (${money(left)})`}
+                    </p>
                   </li>
                 )
               })}
@@ -234,6 +264,7 @@ export default function DebtsPage({
                 required
               />
             </Field>
+            {remainingAfterLine()}
             <Field label="Nota (opcional)">
               <input
                 value={payNote}
